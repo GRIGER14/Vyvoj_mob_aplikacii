@@ -15,15 +15,22 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses ORDER BY date DESC")
     fun getAllExpenses(): Flow<List<Expense>>
 
+    @Query("SELECT * FROM expenses WHERE userId = :userId OR (:userId = '' AND userId IS NULL) ORDER BY date DESC")
+    fun getExpensesByUser(userId: String): Flow<List<Expense>>
+
     @Query("SELECT * FROM expenses WHERE id = :id")
     fun getExpenseById(id: Long): Flow<Expense?>
 
     @Query("SELECT * FROM expenses WHERE latitude IS NOT NULL AND longitude IS NOT NULL ORDER BY date DESC")
     fun getExpensesWithLocation(): Flow<List<Expense>>
 
+    @Query("SELECT * FROM expenses WHERE (userId = :userId OR (:userId = '' AND userId IS NULL)) AND latitude IS NOT NULL AND longitude IS NOT NULL ORDER BY date DESC")
+    fun getExpensesWithLocationByUser(userId: String): Flow<List<Expense>>
+
     @Query("""
         SELECT * FROM expenses 
-        WHERE (:query IS NULL OR :query = '' OR title LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%')
+        WHERE (:userId = '' OR userId = :userId)
+          AND (:query IS NULL OR :query = '' OR title LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%')
           AND (:category IS NULL OR category = :category)
           AND (:fromMillis IS NULL OR date >= :fromMillis)
           AND (:toMillis IS NULL OR date <= :toMillis)
@@ -33,17 +40,18 @@ interface ExpenseDao {
         query: String?,
         category: String?,
         fromMillis: Long?,
-        toMillis: Long?
+        toMillis: Long?,
+        userId: String = ""
     ): Flow<List<Expense>>
 
-    @Query("SELECT COUNT(*) FROM expenses WHERE title = :storeName")
-    suspend fun getStoreExpenseCount(storeName: String): Int
+    @Query("SELECT COUNT(*) FROM expenses WHERE title = :storeName AND (:userId = '' OR userId = :userId)")
+    suspend fun getStoreExpenseCount(storeName: String, userId: String = ""): Int
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE title = :storeName")
-    suspend fun getStoreTotalSpent(storeName: String): Double
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE title = :storeName AND (:userId = '' OR userId = :userId)")
+    suspend fun getStoreTotalSpent(storeName: String, userId: String = ""): Double
 
-    @Query("SELECT * FROM expenses WHERE title = :storeName ORDER BY date DESC")
-    fun getExpensesByStore(storeName: String): Flow<List<Expense>>
+    @Query("SELECT * FROM expenses WHERE title = :storeName AND (:userId = '' OR userId = :userId) ORDER BY date DESC")
+    fun getExpensesByStore(storeName: String, userId: String = ""): Flow<List<Expense>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExpense(expense: Expense): Long

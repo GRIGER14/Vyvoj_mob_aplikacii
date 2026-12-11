@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -16,6 +18,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import sk.receipttracker.ui.screens.AddEditExpenseScreen
 import sk.receipttracker.ui.screens.AnalyticsScreen
+import sk.receipttracker.ui.screens.AuthScreen
 import sk.receipttracker.ui.screens.ExpenseDetailScreen
 import sk.receipttracker.ui.screens.ExpenseListScreen
 import sk.receipttracker.ui.screens.MapScreen
@@ -42,6 +45,7 @@ class MainActivity : ComponentActivity() {
 }
 
 sealed class Screen(val route: String) {
+    object Welcome : Screen("welcome")
     object ExpenseList : Screen("expense_list")
     object AddExpense : Screen("add_expense")
     object EditExpense : Screen("edit_expense/{expenseId}") {
@@ -57,11 +61,30 @@ sealed class Screen(val route: String) {
 @Composable
 fun ReceiptTrackerApp(viewModel: ExpenseViewModel) {
     val navController = rememberNavController()
+    val currentUser by viewModel.currentUser.collectAsState()
+
+    val startDestination = if (currentUser != null) Screen.ExpenseList.route else Screen.Welcome.route
 
     NavHost(
         navController = navController,
-        startDestination = Screen.ExpenseList.route
+        startDestination = startDestination
     ) {
+        composable(Screen.Welcome.route) {
+            AuthScreen(
+                viewModel = viewModel,
+                onContinueAsGuest = {
+                    navController.navigate(Screen.ExpenseList.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                },
+                onSignInSuccess = {
+                    navController.navigate(Screen.ExpenseList.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
         composable(Screen.ExpenseList.route) {
             ExpenseListScreen(
                 viewModel = viewModel,
@@ -69,7 +92,10 @@ fun ReceiptTrackerApp(viewModel: ExpenseViewModel) {
                 onEditExpenseClick = { id -> navController.navigate(Screen.EditExpense.createRoute(id)) },
                 onExpenseClick = { id -> navController.navigate(Screen.ExpenseDetail.createRoute(id)) },
                 onOpenMapClick = { navController.navigate(Screen.Map.route) },
-                onOpenAnalyticsClick = { navController.navigate(Screen.Analytics.route) }
+                onOpenAnalyticsClick = { navController.navigate(Screen.Analytics.route) },
+                onOpenAuthScreen = {
+                    navController.navigate(Screen.Welcome.route)
+                }
             )
         }
 

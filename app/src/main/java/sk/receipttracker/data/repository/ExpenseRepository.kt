@@ -9,25 +9,34 @@ class ExpenseRepository(private val expenseDao: ExpenseDao) {
     val allExpenses: Flow<List<Expense>> = expenseDao.getAllExpenses()
     val expensesWithLocation: Flow<List<Expense>> = expenseDao.getExpensesWithLocation()
 
+    fun getExpensesByUser(userId: String): Flow<List<Expense>> {
+        return expenseDao.getExpensesByUser(userId)
+    }
+
+    fun getExpensesWithLocationByUser(userId: String): Flow<List<Expense>> {
+        return expenseDao.getExpensesWithLocationByUser(userId)
+    }
+
     fun searchExpenses(
         query: String?,
         category: String?,
         fromMillis: Long?,
-        toMillis: Long?
+        toMillis: Long?,
+        userId: String = ""
     ): Flow<List<Expense>> {
-        return expenseDao.searchExpenses(query, category, fromMillis, toMillis)
+        return expenseDao.searchExpenses(query, category, fromMillis, toMillis, userId)
     }
 
-    suspend fun getStoreExpenseCount(storeName: String): Int {
-        return expenseDao.getStoreExpenseCount(storeName)
+    suspend fun getStoreExpenseCount(storeName: String, userId: String = ""): Int {
+        return expenseDao.getStoreExpenseCount(storeName, userId)
     }
 
-    suspend fun getStoreTotalSpent(storeName: String): Double {
-        return expenseDao.getStoreTotalSpent(storeName)
+    suspend fun getStoreTotalSpent(storeName: String, userId: String = ""): Double {
+        return expenseDao.getStoreTotalSpent(storeName, userId)
     }
 
-    fun getExpensesByStore(storeName: String): Flow<List<Expense>> {
-        return expenseDao.getExpensesByStore(storeName)
+    fun getExpensesByStore(storeName: String, userId: String = ""): Flow<List<Expense>> {
+        return expenseDao.getExpensesByStore(storeName, userId)
     }
 
     fun getExpenseById(id: Long): Flow<Expense?> {

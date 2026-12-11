@@ -1,14 +1,18 @@
 package sk.receipttracker.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Clear
@@ -36,10 +40,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.google.android.gms.auth.api.signin.GoogleSignIn
 import kotlinx.coroutines.launch
 import sk.receipttracker.data.model.Expense
+import sk.receipttracker.ui.components.ExpenseCalendarDialog
 import sk.receipttracker.ui.viewmodel.ExpenseViewModel
 import sk.receipttracker.util.ExportHelper
+import sk.receipttracker.util.GoogleAuthHelper
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -54,11 +61,13 @@ fun ExpenseListScreen(
     onEditExpenseClick: (Long) -> Unit,
     onExpenseClick: (Long) -> Unit,
     onOpenMapClick: () -> Unit,
-    onOpenAnalyticsClick: () -> Unit
+    onOpenAnalyticsClick: () -> Unit,
+    onOpenAuthScreen: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val currentUser by viewModel.currentUser.collectAsState()
     val expenses by viewModel.filteredExpenses.collectAsState()
     val allExpenses by viewModel.allExpenses.collectAsState()
     val allCategories by viewModel.allCategories.collectAsState()
@@ -74,6 +83,33 @@ fun ExpenseListScreen(
     var showDateRangePicker by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var isExporting by remember { mutableStateOf(false) }
+
+    var showAccountPickerDialog by remember { mutableStateOf(false) }
+
+    // Google Sign-In Activity Launcher
+    val googleSignInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+        val (account, _) = GoogleAuthHelper.handleSignInResult(task)
+        if (account != null) {
+            viewModel.onGoogleSignInSuccess(account)
+            Toast.makeText(context, "Vítajte, ${account.displayName}!", Toast.LENGTH_SHORT).show()
+        } else {
+            showAccountPickerDialog = true
+        }
+    }
+
+    if (showAccountPickerDialog) {
+        sk.receipttracker.ui.components.GoogleAccountPickerDialog(
+            onAccountSelected = { account ->
+                viewModel.onGoogleSignInSuccess(account)
+                Toast.makeText(context, "Vítajte, ${account.displayName}!", Toast.LENGTH_SHORT).show()
+                showAccountPickerDialog = false
+            },
+            onDismissRequest = { showAccountPickerDialog = false }
+        )
+    }
 
     if (showExportDialog) {
         AlertDialog(
@@ -268,6 +304,96 @@ fun ExpenseListScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            // Google Account Banner / Profile Card
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (currentUser != null) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (currentUser == null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AccountCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(36.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text("Registrácia cez Google", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("Prihláste sa pre vlastné nákupy a štatistiku", fontSize = 11.sp, color = Color.Gray)
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                try {
+                                    val intent = GoogleAuthHelper.getGoogleSignInIntent(context)
+                                    googleSignInLauncher.launch(intent)
+                                } catch (e: Exception) {
+                                    showAccountPickerDialog = true
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Text("Prihlásiť sa", fontSize = 12.sp)
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (!currentUser?.photoUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = currentUser?.photoUrl,
+                                    contentDescription = "Profilová fotka",
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.AccountCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(36.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(currentUser!!.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(currentUser!!.email, fontSize = 11.sp, color = Color.Gray)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                viewModel.signOut(context)
+                                onOpenAuthScreen()
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Text("Odhlásiť sa", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
             // Summary Card (Total amount for the shown period)
             val currentMonthLabel = remember {
                 val sdf = SimpleDateFormat("LLLL yyyy", Locale("sk", "SK"))
@@ -278,7 +404,7 @@ fun ExpenseListScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
@@ -319,7 +445,6 @@ fun ExpenseListScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Button to toggle between "Tento mesiac" (default) and "Všetky nákupy"
                 FilterChip(
                     selected = !isCurrentMonthOnly,
                     onClick = { viewModel.toggleCurrentMonthOnly() },
@@ -341,17 +466,14 @@ fun ExpenseListScreen(
                         Text("Späť na tento mesiac", fontSize = 12.sp)
                     }
                 }
-                // Active Date Range filter badge (only shown when range filter is active, with ✕ to remove)
+
                 if (dateRange != null) {
                     val sdf = remember { SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()) }
                     val rangeText = "${sdf.format(Date(dateRange!!.first))} – ${sdf.format(Date(dateRange!!.second))}"
                     InputChip(
                         selected = true,
                         onClick = { showDateRangePicker = true },
-                        label = { Text("Obdobie: $rangeText") },
-                        leadingIcon = {
-                            Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
+                        label = { Text("Obdobie: $rangeText", fontSize = 12.sp) },
                         trailingIcon = {
                             IconButton(
                                 onClick = { viewModel.clearDateRange() },
@@ -363,19 +485,13 @@ fun ExpenseListScreen(
                     )
                 }
 
-                // Active Calendar single day badge (only shown when day filter is active, with ✕ to remove)
                 if (selectedDateMillis != null) {
-                    val dateFormatted = remember(selectedDateMillis) {
-                        val sdf = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
-                        sdf.format(Date(selectedDateMillis!!))
-                    }
+                    val sdf = remember { SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()) }
+                    val singleDateText = sdf.format(Date(selectedDateMillis!!))
                     InputChip(
                         selected = true,
                         onClick = { showDatePicker = true },
-                        label = { Text("Deň: $dateFormatted") },
-                        leadingIcon = {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
+                        label = { Text("Deň: $singleDateText", fontSize = 12.sp) },
                         trailingIcon = {
                             IconButton(
                                 onClick = { viewModel.selectDate(null) },
@@ -390,61 +506,43 @@ fun ExpenseListScreen(
                 FilterChip(
                     selected = selectedCategory == null,
                     onClick = { viewModel.selectCategory(null) },
-                    label = { Text("Všetky kategórie") }
+                    label = { Text("Všetky") }
                 )
+
                 allCategories.forEach { category ->
                     FilterChip(
                         selected = selectedCategory == category,
-                        onClick = {
-                            if (selectedCategory == category) {
-                                viewModel.selectCategory(null)
-                            } else {
-                                viewModel.selectCategory(category)
-                            }
-                        },
+                        onClick = { viewModel.selectCategory(category) },
                         label = { Text(category) }
                     )
                 }
             }
 
-            if (isExporting) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-
-            // List of expenses
+            // Expense List
             if (expenses.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(32.dp),
+                        .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.Receipt,
-                            contentDescription = null,
-                            modifier = Modifier.size(72.dp),
-                            tint = Color.Gray
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Žiadne výdavky na zobrazenie",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Color.Gray
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Kliknite na tlačidlo + a pridajte nový výdavok s bločkom",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.Gray
-                        )
-                    }
+                    Text(
+                        text = if (searchQuery.isNotEmpty()) {
+                            "Žiadne výdavky nezodpovedajú vyhľadávaniu \"$searchQuery\"."
+                        } else if (currentUser == null) {
+                            "Žiadne výdavky. Prihláste sa cez Google alebo pridajte prvý nákup tlačidlom +."
+                        } else {
+                            "Žiadne výdavky pre tento účet. Pridajte prvý nákup tlačidlom +."
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.Gray
+                    )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(expenses, key = { it.id }) { expense ->
                         ExpenseListItem(
@@ -459,36 +557,32 @@ fun ExpenseListScreen(
         }
     }
 
-    // Krásny kalendár s označením dní nákupov
     if (showDatePicker) {
-        sk.receipttracker.ui.components.ExpenseCalendarDialog(
-            initialDateMillis = selectedDateMillis ?: System.currentTimeMillis(),
+        ExpenseCalendarDialog(
+            initialDateMillis = selectedDateMillis,
             expenses = allExpenses,
-            onDateSelected = { dateMillis ->
-                viewModel.selectDate(dateMillis)
+            onDateSelected = { millis ->
+                viewModel.selectDate(millis)
                 showDatePicker = false
             },
-            onClearDate = if (selectedDateMillis != null) {
-                { viewModel.selectDate(null) }
-            } else null,
+            onClearDate = {
+                viewModel.selectDate(null)
+                showDatePicker = false
+            },
             onDismissRequest = { showDatePicker = false }
         )
     }
 
-    // Material 3 DateRangePicker Dialog („Od – Do“)
     if (showDateRangePicker) {
-        val dateRangePickerState = rememberDateRangePickerState(
-            initialSelectedStartDateMillis = dateRange?.first,
-            initialSelectedEndDateMillis = dateRange?.second
-        )
+        val datePickerState = rememberDateRangePickerState()
         DatePickerDialog(
             onDismissRequest = { showDateRangePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val start = dateRangePickerState.selectedStartDateMillis
-                        val end = dateRangePickerState.selectedEndDateMillis ?: start
-                        if (start != null) {
+                        val start = datePickerState.selectedStartDateMillis
+                        val end = datePickerState.selectedEndDateMillis
+                        if (start != null && end != null) {
                             viewModel.setDateRange(start, end)
                         }
                         showDateRangePicker = false
@@ -498,49 +592,21 @@ fun ExpenseListScreen(
                 }
             },
             dismissButton = {
-                Row {
-                    if (dateRange != null) {
-                        TextButton(
-                            onClick = {
-                                viewModel.clearDateRange()
-                                showDateRangePicker = false
-                            }
-                        ) {
-                            Text("Zrušiť filter")
-                        }
+                TextButton(
+                    onClick = {
+                        viewModel.clearDateRange()
+                        showDateRangePicker = false
                     }
-                    TextButton(onClick = { showDateRangePicker = false }) {
-                        Text("Zavrieť")
-                    }
+                ) {
+                    Text("Zrušiť filter")
                 }
             }
         ) {
             DateRangePicker(
-                state = dateRangePickerState,
-                title = {
-                    Text(
-                        text = "Vyberte obdobie (Od – Do)",
-                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                headline = {
-                    val sdf = remember { SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()) }
-                    val startStr = dateRangePickerState.selectedStartDateMillis?.let { sdf.format(Date(it)) } ?: "Od"
-                    val endStr = dateRangePickerState.selectedEndDateMillis?.let { sdf.format(Date(it)) } ?: "Do"
-                    Text(
-                        text = "$startStr – $endStr",
-                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                },
-                showModeToggle = false,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(480.dp)
+                state = datePickerState,
+                title = { Text("Vyberte rozsah dátumov", modifier = Modifier.padding(16.dp)) },
+                headline = { Text("Od – Do", modifier = Modifier.padding(horizontal = 16.dp)) },
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -566,7 +632,6 @@ fun ExpenseListItem(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Receipt photo thumbnail
             if (!expense.photoPath.isNullOrBlank()) {
                 AsyncImage(
                     model = File(expense.photoPath),
@@ -594,7 +659,6 @@ fun ExpenseListItem(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Details
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = expense.title,
@@ -626,7 +690,6 @@ fun ExpenseListItem(
                 )
             }
 
-            // Price & Actions
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = expense.formattedAmount(),

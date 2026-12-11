@@ -17,7 +17,8 @@ data class Expense(
     val photoPath: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val note: String = ""
+    val note: String = "",
+    val userId: String = ""
 ) {
     fun formattedDate(): String {
         val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())

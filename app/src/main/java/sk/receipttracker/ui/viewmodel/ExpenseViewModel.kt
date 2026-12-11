@@ -6,19 +6,23 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sk.receipttracker.data.local.AppDatabase
 import sk.receipttracker.data.model.Expense
+import sk.receipttracker.data.model.UserAccount
 import sk.receipttracker.data.repository.ExpenseRepository
 import sk.receipttracker.util.ExportHelper
 import sk.receipttracker.util.FileHelper
+import sk.receipttracker.util.GoogleAuthHelper
 import sk.receipttracker.util.LocationHelper
 import sk.receipttracker.util.OcrHelper
 import sk.receipttracker.util.OcrResult
@@ -37,9 +41,14 @@ data class CategoryStat(
     val count: Int
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: ExpenseRepository
+
+    private val _currentUser = MutableStateFlow<UserAccount?>(null)
+    val currentUser: StateFlow<UserAccount?> = _currentUser.asStateFlow()
+
     val allExpenses: StateFlow<List<Expense>>
     val expensesWithLocation: StateFlow<List<Expense>>
 
@@ -78,17 +87,65 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         val database = AppDatabase.getDatabase(application)
         repository = ExpenseRepository(database.expenseDao())
 
-        allExpenses = repository.allExpenses.stateIn(
+        // Load logged in Google user if existing safely
+        val savedUser = try {
+            GoogleAuthHelper.getLastSignedInUser(application) ?: loadSavedUserFromPrefs(application)
+        } catch (e: Exception) {
+            loadSavedUserFromPrefs(application)
+        }
+        _currentUser.value = savedUser
+
+        allExpenses = _currentUser.flatMapLatest { user ->
+            repository.getExpensesByUser(user?.id ?: "")
+        }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
 
-        expensesWithLocation = repository.expensesWithLocation.stateIn(
+        expensesWithLocation = _currentUser.flatMapLatest { user ->
+            repository.getExpensesWithLocationByUser(user?.id ?: "")
+        }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+    }
+
+    fun onGoogleSignInSuccess(account: UserAccount) {
+        _currentUser.value = account
+        saveUserToPrefs(getApplication(), account)
+    }
+
+    fun signOut(context: Context) {
+        GoogleAuthHelper.signOut(context) {
+            _currentUser.value = null
+            clearSavedUserFromPrefs(context)
+        }
+    }
+
+    private fun saveUserToPrefs(context: Context, account: UserAccount) {
+        val prefs = context.getSharedPreferences("user_prefs", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("user_id", account.id)
+            .putString("user_name", account.displayName)
+            .putString("user_email", account.email)
+            .putString("user_photo", account.photoUrl)
+            .apply()
+    }
+
+    private fun loadSavedUserFromPrefs(context: Context): UserAccount? {
+        val prefs = context.getSharedPreferences("user_prefs", Context.MODE_PRIVATE)
+        val id = prefs.getString("user_id", null) ?: return null
+        val name = prefs.getString("user_name", "Používateľ") ?: "Používateľ"
+        val email = prefs.getString("user_email", "") ?: ""
+        val photo = prefs.getString("user_photo", null)
+        return UserAccount(id = id, displayName = name, email = email, photoUrl = photo)
+    }
+
+    private fun clearSavedUserFromPrefs(context: Context) {
+        val prefs = context.getSharedPreferences("user_prefs", Context.MODE_PRIVATE)
+        prefs.edit().clear().apply()
     }
 
     // Store Insights: Groups expenses with location by store name/title
@@ -148,7 +205,6 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         val singleDateMillis = args[4] as Long?
         val currentMonthOnly = args[5] as Boolean
 
-        // Calculate start and end of current month
         val currentMonthRange = if (currentMonthOnly && range == null && singleDateMillis == null) {
             val calStart = Calendar.getInstance().apply {
                 set(Calendar.DAY_OF_MONTH, 1)
@@ -168,7 +224,6 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         } else null
 
         expenses.filter { expense ->
-            // Search query filter (full-text search over title and note)
             val matchesQuery = if (query.isBlank()) {
                 true
             } else {
@@ -176,21 +231,18 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
                         expense.note.contains(query, ignoreCase = true)
             }
 
-            // Category filter
             val matchesCategory = if (category == null) {
                 true
             } else {
                 expense.category.equals(category, ignoreCase = true)
             }
 
-            // Custom Date Range filter ("Od - Do")
             val matchesRange = if (range == null) {
                 true
             } else {
                 expense.date in range.first..range.second
             }
 
-            // Single date filter (from calendar day selection)
             val matchesSingleDate = if (singleDateMillis == null) {
                 true
             } else {
@@ -200,7 +252,6 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
                         calExpense.get(Calendar.DAY_OF_YEAR) == calFilter.get(Calendar.DAY_OF_YEAR)
             }
 
-            // Default current month filter (active if not in "All expenses" mode and no custom date filter is set)
             val matchesCurrentMonth = if (currentMonthRange != null) {
                 expense.date in currentMonthRange.first..currentMonthRange.second
             } else {
@@ -223,7 +274,6 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         initialValue = 0.0
     )
 
-    // Total count of purchases in the selected analytics period
     val periodExpenseCount: StateFlow<Int> = combine(
         allExpenses,
         _analyticsPeriod,
@@ -236,7 +286,6 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         initialValue = 0
     )
 
-    // Analytics state: Category Breakdown, count and percentage
     val categoryStats: StateFlow<List<CategoryStat>> = combine(
         allExpenses,
         _analyticsPeriod,
@@ -354,7 +403,7 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
             }.timeInMillis
 
             _dateRange.value = Pair(startOfDay, endOfDay)
-            _selectedDateMillis.value = null // clear single day when range is set
+            _selectedDateMillis.value = null
         } else {
             _dateRange.value = null
         }
@@ -371,7 +420,7 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
     fun selectDate(dateMillis: Long?) {
         _selectedDateMillis.value = dateMillis
         if (dateMillis != null) {
-            _dateRange.value = null // clear range when single day is picked
+            _dateRange.value = null
         }
     }
 
@@ -388,6 +437,7 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         onSuccess: () -> Unit = {}
     ) {
         viewModelScope.launch {
+            val currentUserId = _currentUser.value?.id ?: ""
             val expense = Expense(
                 id = existingId,
                 title = title,
@@ -397,7 +447,8 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
                 photoPath = photoPath,
                 latitude = latitude,
                 longitude = longitude,
-                note = note
+                note = note,
+                userId = currentUserId
             )
 
             if (existingId == 0L) {
@@ -419,12 +470,13 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
     fun getExpense(id: Long) = repository.getExpenseById(id)
 
     suspend fun getStoreStats(storeName: String): Pair<Double, Int> {
-        val total = repository.getStoreTotalSpent(storeName)
-        val count = repository.getStoreExpenseCount(storeName)
+        val currentUserId = _currentUser.value?.id ?: ""
+        val total = repository.getStoreTotalSpent(storeName, currentUserId)
+        val count = repository.getStoreExpenseCount(storeName, currentUserId)
         return Pair(total, count)
     }
 
-    fun getExpensesByStore(storeName: String) = repository.getExpensesByStore(storeName)
+    fun getExpensesByStore(storeName: String) = repository.getExpensesByStore(storeName, _currentUser.value?.id ?: "")
 
     fun fetchCurrentLocation(context: Context, onResult: (latitude: Double?, longitude: Double?) -> Unit) {
         viewModelScope.launch {
@@ -433,7 +485,6 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // Feature #1: OCR processing
     fun processReceiptOcr(
         context: Context,
         photoPath: String,
@@ -443,7 +494,6 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         OcrHelper.processReceipt(context, photoPath, onResult, onError)
     }
 
-    // Feature #6: Exporting
     suspend fun exportToCsv(context: Context): Uri = withContext(Dispatchers.IO) {
         ExportHelper.exportToCsv(context, allExpenses.value)
     }

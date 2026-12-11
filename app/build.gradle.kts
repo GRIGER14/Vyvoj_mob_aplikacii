@@ -67,8 +67,12 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // Location (GPS)
+    // Location (GPS) & Google Authentication
     implementation(libs.play.services.location)
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation(libs.kotlinx.coroutines.play.services)
 
     // ML Kit OCR Text Recognition
