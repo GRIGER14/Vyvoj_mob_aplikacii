@@ -3,25 +3,23 @@ package sk.receipttracker.ui.screens
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.preference.PreferenceManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,6 +37,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import sk.receipttracker.data.model.StoreInsight
+import sk.receipttracker.ui.theme.CategoryStyle
 import sk.receipttracker.ui.viewmodel.ExpenseViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -48,7 +47,7 @@ import java.util.Locale
 @Composable
 fun MapScreen(
     viewModel: ExpenseViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val expensesWithLocation by viewModel.expensesWithLocation.collectAsState()
@@ -57,7 +56,6 @@ fun MapScreen(
     var selectedStore by remember { mutableStateOf<StoreInsight?>(null) }
     var isClusterMode by remember { mutableStateOf(true) }
 
-    // Initialize osmdroid configuration
     LaunchedEffect(Unit) {
         Configuration.getInstance().load(
             context,
@@ -67,29 +65,34 @@ fun MapScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets.statusBars,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Mapa nákupov a analýza") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Späť")
-                    }
-                },
-                actions = {
-                    // Toggle clustering mode
-                    IconButton(
-                        onClick = { isClusterMode = !isClusterMode }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Layers,
-                            contentDescription = "Prepnúť zhlukovanie (klasterizáciu)",
-                            tint = if (isClusterMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
+                title = {
+                    Column {
+                        Text(
+                            text = "Mapa nákupov",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "${storeInsights.size} lokalít • ${expensesWithLocation.size} bločkov",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
+                navigationIcon = {
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Späť")
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
         }
@@ -107,14 +110,13 @@ fun MapScreen(
                         setMultiTouchControls(true)
                         controller.setZoom(14.0)
 
-                        // Center on default (Slovakia center: 48.6690, 19.6990 or first item)
                         val startPoint = if (expensesWithLocation.isNotEmpty()) {
                             GeoPoint(
                                 expensesWithLocation.first().latitude ?: 48.6690,
                                 expensesWithLocation.first().longitude ?: 19.6990
                             )
                         } else {
-                            GeoPoint(48.1486, 17.1077) // Bratislava default
+                            GeoPoint(48.1486, 17.1077)
                         }
                         controller.setCenter(startPoint)
                     }
@@ -123,18 +125,13 @@ fun MapScreen(
                     mapView.overlays.clear()
 
                     if (isClusterMode) {
-                        // Store Insights cluster mode
-                        // Grouping points by store: each distinct store with location has its own cluster marker
                         storeInsights.forEach { store ->
                             val marker = Marker(mapView)
                             marker.position = GeoPoint(store.latitude, store.longitude)
                             marker.title = store.storeName
                             marker.snippet = "${store.count} nákupov | Spolu: ${String.format(Locale.US, "%.2f €", store.totalAmount)}"
                             marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-
-                            // Custom cluster icon with count and price
                             marker.icon = createStoreClusterIcon(context, store.count, store.totalAmount)
-
                             marker.setOnMarkerClickListener { _, _ ->
                                 selectedStore = store
                                 true
@@ -142,7 +139,6 @@ fun MapScreen(
                             mapView.overlays.add(marker)
                         }
                     } else {
-                        // Standard individual markers for every single receipt
                         expensesWithLocation.forEach { expense ->
                             val lat = expense.latitude
                             val lon = expense.longitude
@@ -152,7 +148,6 @@ fun MapScreen(
                                 marker.title = "${expense.title} (${expense.formattedAmount()})"
                                 marker.snippet = "Kategória: ${expense.category}\nDátum: ${expense.formattedDate()}"
                                 marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-
                                 marker.setOnMarkerClickListener { _, _ ->
                                     val match = storeInsights.find { it.storeName.equals(expense.title.trim(), ignoreCase = true) }
                                     selectedStore = match
@@ -168,33 +163,29 @@ fun MapScreen(
                 }
             )
 
-            // Info chip at top-center indicating mode
-            Card(
+            // Floating Mode Switcher Pill at top-center
+            Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 10.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    .padding(top = 12.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                shadowElevation = 6.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (isClusterMode) MaterialTheme.colorScheme.primary else Color.Gray)
+                    MapModePill(
+                        label = "Obchody",
+                        selected = isClusterMode,
+                        onClick = { isClusterMode = true }
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isClusterMode) "Režim: Analýza obchodov (Store Insights)" else "Režim: Všetky jednotlivé bločky",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                    MapModePill(
+                        label = "Všetky bločky",
+                        selected = !isClusterMode,
+                        onClick = { isClusterMode = false }
                     )
                 }
             }
@@ -217,23 +208,38 @@ fun MapScreen(
             }
 
             if (expensesWithLocation.isEmpty()) {
-                Card(
+                Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Info, contentDescription = null)
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Zatiaľ nemáte žiadne výdavky so zaznamenanou GPS polohou. Pri pridávaní výdavku kliknite na 'Zaznamenať aktuálnu polohu'.",
-                            style = MaterialTheme.typography.bodySmall
+                            text = "Zatiaľ nemáte výdavky s GPS polohou. Pri pridávaní výdavku zapnite lokalizáciu.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -243,20 +249,44 @@ fun MapScreen(
 }
 
 @Composable
+private fun MapModePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+        )
+    }
+}
+
+@Composable
 fun StoreInsightCard(
     store: StoreInsight,
     onClose: () -> Unit
 ) {
-    Card(
+    val categoryStyle = remember(store.latestCategory) { CategoryStyle.get(store.latestCategory) }
+    val sdf = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()) }
+
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
-            // Header: Store icon + Name + Close button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -264,15 +294,15 @@ fun StoreInsightCard(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(13.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Storefront,
+                        imageVector = Icons.Rounded.Storefront,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(24.dp)
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
 
@@ -282,94 +312,113 @@ fun StoreInsightCard(
                     Text(
                         text = store.storeName,
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Analýza výdavkov v tejto lokalite",
+                        text = "Súhrn výdavkov v obchode",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = "Zavrieť")
+                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = "Zavrieť",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Two-column summary stats
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Celkovo minuté",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.Gray
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = String.format(Locale.US, "%.2f €", store.totalAmount),
-                        fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Celkovo minuté",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = String.format(Locale.US, "%.2f €", store.totalAmount),
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Počet návštev / nákupov",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.Gray
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Receipt,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(
-                            text = "${store.count} nákupov",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.secondary
+                            text = "Počet návštev",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ReceiptLong,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "${store.count}x",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Info chip for latest purchase
-            val sdf = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()) }
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(12.dp),
+                color = categoryStyle.containerColor.copy(alpha = 0.6f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Default.LocationOn,
+                        imageVector = categoryStyle.icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = categoryStyle.color,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Kategória: ${store.latestCategory}  •  Naposledy: ${sdf.format(Date(store.latestDate))}",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "${store.latestCategory}  •  Naposledy ${sdf.format(Date(store.latestDate))}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -377,37 +426,30 @@ fun StoreInsightCard(
     }
 }
 
-/**
- * Generates an attractive custom round cluster marker showing purchase count and total amount.
- */
 private fun createStoreClusterIcon(context: android.content.Context, count: Int, totalAmount: Double): BitmapDrawable {
-    val sizePx = 130
+    val sizePx = 132
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
 
-    // Outer glow circle
     val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x33006D44 // Translucent emerald
+        color = 0x33057A55
         style = Paint.Style.FILL
     }
     canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, glowPaint)
 
-    // Main solid circle
     val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF006D44.toInt() // Solid theme emerald
+        color = 0xFF057A55.toInt()
         style = Paint.Style.FILL
     }
-    canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f - 6f, circlePaint)
+    canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f - 7f, circlePaint)
 
-    // White border
     val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
         style = Paint.Style.STROKE
-        strokeWidth = 4f
+        strokeWidth = 4.5f
     }
-    canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f - 6f, borderPaint)
+    canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f - 7f, borderPaint)
 
-    // Text: count (e.g. "14x")
     val countText = "${count}x"
     val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
@@ -415,15 +457,12 @@ private fun createStoreClusterIcon(context: android.content.Context, count: Int,
         typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
-    val countBounds = Rect()
-    countPaint.getTextBounds(countText, 0, countText.length, countBounds)
     canvas.drawText(countText, sizePx / 2f, sizePx / 2f - 4f, countPaint)
 
-    // Text: total amount (e.g. "320 €")
     val amountText = String.format(Locale.US, "%.0f €", totalAmount)
     val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFE0F2F1.toInt()
-        textSize = 21f
+        color = 0xFFD7F5E9.toInt()
+        textSize = 20f
         typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
@@ -431,4 +470,3 @@ private fun createStoreClusterIcon(context: android.content.Context, count: Int,
 
     return BitmapDrawable(context.resources, bitmap)
 }
-

@@ -1,214 +1,350 @@
-# ReceiptTracker — Moje Výdavky
+# ReceiptTracker
 
-> Offline-first Android aplikácia, vďaka ktorej máš každý pokladničný blok a miesto nákupu bezpečne uložené v mobile, aby žiadny výdavok nezmizol bez stopy.
+ReceiptTracker is a native Android mobile application designed to help users track
+personal expenses, digitize paper receipts using on-device OCR text recognition,
+visualize purchase locations on an interactive map, analyze spending habits with
+category charts, and export financial reports.
 
-*Projekt pre predmet: **Vývoj mobilných aplikácií***
+## Problem
 
----
+People often lose paper receipts, struggle to track daily micro-expenses, and
+lack clear insights into how much they spend at specific stores or categories
+over time.
 
-## 1. Aký problém riešim? (jednou vetou)
+## Target Users
 
-Ľudia strácajú prehľad o svojich drobných každodenných výdavkoch a papierové pokladničné bloky im v peňaženke vyblednú alebo sa stratia práve vtedy, keď ich potrebujú na reklamáciu či vyúčtovanie.
+- Individuals and students managing personal budgets.
+- Households seeking to digitize paper receipts and organize expenses.
+- Users who want location-based expense tracking on an interactive map.
+- Users who need PDF and CSV financial exports for personal accounting.
 
----
+## Initiative
 
-## 2. Kto sú moji používatelia?
+### Simplify expense tracking and digitize physical receipts
 
-**Primárny používateľ: študent a mladý profesionál (18 – 35 rokov)**
+The main initiative of ReceiptTracker is to eliminate tedious manual receipt
+logging by combining ML Kit OCR text recognition, GPS location tagging,
+interactive OpenStreetMap store insights, and automated category analytics in an
+offline-first Material 3 interface.
 
-* Platí kartou alebo mobilom niekoľkokrát denne (káva, obed, potraviny, MHD), no na konci mesiaca nevie, kam peniaze zmizli.
-* Nechce ručne prepisovať dlhé položky do zložitých tabuliek, všetko rieši rýchlo cez mobil.
-* Potrebuje okamžitý vizuálny prehľad o tom, koľko minul na jedlo, dopravu či zábavu.
+### Goal
 
-**Sekundárny používateľ: zodpovedný spotrebiteľ / rodina**
-
-* Kupuje elektroniku, oblečenie alebo domáce spotrebiče a potrebuje archivovať bločky kvôli 2-ročnej záručnej lehote (SR/EÚ) a prípadnej reklamácii.
-* Nechce skladovať obálky s vyblednutým termopapierom.
-
-**Terciárny používateľ: živnostník / freelancer / cestovateľ**
-
-* Zbiera drobné doklady z pracovných obedov, tankovania alebo nákupu materiálu.
-* Potrebuje mať pri každom doklade zaznamenané presné miesto nákupu a vedieť ho jednoducho vyexportovať.
-
-**Persóny**
-
-| Persóna | Situácia | Čo potrebuje od ReceiptTracker |
-| --- | --- | --- |
-| **Jakub, 22, študent** | Kupuje jedlo a kávu každý deň, ku koncu mesiaca mu nezostávajú peniaze | Rýchle zaznamenanie výdavku za pár sekúnd a prehľadný graf rozdelenia výdavkov podľa kategórií |
-| **Petra, 30, mama na rodičovskej** | Nakupuje výbavu a elektroniku pre domácnosť, bločky sa jej strácajú | Digitálny archív ostrých fotografií bločkov priamo v mobile s možnosťou priblíženia (zoom) |
-| **Tomáš, 34, živnostník** | Tankuje a nakupuje materiál na rôznych miestach, doklady rieši až na konci mesiaca | Automatické uloženie GPS polohy pri nákupe, zobrazenie nákupov na mape a export do PDF/CSV |
-
-**Používateľmi NIE SÚ:** účtovné firmy, veľké korporácie s ERP systémami ani bankové inštitúcie (pozri *Non-goals*).
+Improve financial awareness, streamline receipt organization, and provide
+per-user isolated expense data with optional Google Authentication.
 
 ---
 
-## 3. Ako chcem problém vyriešiť? (MVP)
+## Epics, User Stories and Tasks
 
-MVP je **offline-first Android aplikácia pre jedného používateľa** s piatimi prepojenými funkciami. Každá funkcia odpovedá na jednu praktickú otázku pri nákupe alebo správe financií.
+### Epic 1: Expense & Purchase Management
 
-| # | Funkcia | Otázka, na ktorú odpovedá | Čo robí MVP |
-| --- | --- | --- | --- |
-| 1 | **Evidencia výdavkov (CRUD)** | *Koľko a na čo som minul?* | Pridanie, zobrazenie, úprava a bezpečné vymazanie výdavku (suma, názov obchodu, dátum, poznámka, kategória: *Jedlo, Doprava, Bývanie, Zábava, Zdravie, Nákupy, Iné*). Chronologický zoznam s miniatúrami bločkov a filtrovaním podľa kategórie. |
-| 2 | **Archivácia bločkov (Camera)** | *Kde mám doklad k nákupu?* | Odfotenie papierového bločku priamo v aplikácii alebo výber z galérie. Optimalizácia obrázka a trvalé uloženie do izolovaného interného úložiska aplikácie. Detailné zobrazenie bločku na celú obrazovku s možnosťou priblíženia (Zoom). |
-| 3 | **Rýchle vyčítanie údajov (On-device OCR)** | *Musím to celé prepisovať ručne?* | Lokálna analýza odfoteného bločku priamo v telefóne (Google ML Kit) bez odosielania na internet. Automatická detekcia názvu obchodnej siete (*Lidl, Billa, Tesco, Shell…*) a celkovej sumy (*SPOLU / CELKOM*) s potvrdením jedným klikom a možnosťou manuálnej úpravy. |
-| 4 | **Geolokácia a mapa nákupov** | *Kde presne som to kúpil?* | Automatické získanie GPS súradníc v okamihu vytvárania záznamu. Interaktívna mapa (OSMDroid / OpenStreetMap) so špendlíkmi jednotlivých nákupov, filtrovaním a náhľadom detailu po kliknutí. |
-| 5 | **Prehľad rozpočtu a export** | *Ako vyzerajú moje výdavky v čase?* | Vizuálna analytika cez animovaný kruhový graf (Donut Chart) rozdelený podľa kategórií s prepínaním obdobia (*Tento mesiac* / *Všetko*). Export záznamov do CSV alebo viacstranového PDF výkazu s náhľadmi bločkov cez systémový ShareSheet. |
+Users can manage their expense entries, browse chronologically grouped
+transactions, filter by category or date, and search through purchase records.
 
-**Lokálna inteligencia a práca s hardvérom (Privacy-by-Design):**
+#### User Story 1.1
 
-* **Spracovanie kamery a súborov:** fotografie sa ukladajú výhradne do privátneho úložiska aplikácie (`app-specific storage`). Pri vymazaní záznamu sa bezpečne odstráni aj fyzický súbor fotky z disku.
-* **Lokálne OCR (Google ML Kit):** rozpoznávanie textu prebieha priamo na zariadení, zadarmo a bez internetu. Ak bloček nie je čitateľný alebo používateľ údaje upraví, formulár vždy umožňuje okamžité manuálne zadanie.
-* **GPS senzor (`FusedLocationProviderClient`):** energeticky úsporné získanie polohy v momente uloženia nákupu; ak používateľ nepovolí polohu, výdavok sa uloží aj bez súradníc.
+As a user, I want to see all my purchases grouped cleanly by day so that I have
+a clear, uncluttered overview of my current spending.
 
-**Definition of Done (DoD) pre MVP:** používateľ dokáže na reálnom Android zariadení (napr. Motorola Edge 40) pridať výdavok s fotkou bločku a GPS polohou do 15 sekúnd, zobraziť ho v zozname aj na mape, upraviť alebo zmazať záznam vrátane súboru fotky, skontrolovať mesačný graf a vyexportovať prehľad do PDF/CSV — všetko plne offline.
+Tasks:
+- Create the local `Expense` Room entity and `ExpenseDao`.
+- Implement Room Database storage (`AppDatabase`) and `ExpenseRepository`.
+- Create `ExpenseListScreen` with date-grouped transaction sections (`Dnes`, `Včera`, full dates with daily totals).
+- Implement clean expense cards with receipt photo thumbnails or category icon badges (`CategoryStyle`), overflow menu (`Upraviť` / `Vymazať`), and delete confirmation dialog.
+- Add full-text search over store title and notes.
+- Add horizontal category filter pills with consistent icons and colors, plus custom category creation.
 
----
+#### User Story 1.2
 
-## 4. Čo v MVP nebude (Non-goals) – a prečo
+As a user, I want to see spending for the current month by default or switch to
+all-time view so that I can control my monthly budget.
 
-| Non-goal | Prečo nie teraz |
-| --- | --- |
-| **Napojenie na bankové účty (Open Banking / PSD2)** | Vyžaduje bankové certifikácie, bezpečnostné audity, platené API brány a prísnu reguláciu, čo presahuje rámec semestrálneho projektu. |
-| **Cloudový backend a používateľské účty (Firebase / Auth)** | Projekt je postavený na princípe *privacy-by-design* a *offline-first*. Dáta a fotky bločkov ostávajú výhradne v telefóne používateľa bez závislosti na serveri. |
-| **Pokročilé trénovanie vlastných AI modelov pre eKasa QR kódy** | Hotový on-device ML Kit pokrýva základné vyčítanie sumy a obchodu; manuálna korekcia trvá 2 sekundy a zaručuje 100 % presnosť údajov. |
-| **Zdieľané rodinné rozpočty medzi viacerými zariadeniami** | Vyžadovalo by sieťovú synchronizáciu, správu rolí a riešenie konfliktov dát, čo odvádza pozornosť od práce s hardvérom telefónu. |
-| **iOS a webová verzia** | Predmet je zameraný na natívny vývoj pre Android (Kotlin + Jetpack Compose), udržiavanie viacerých platforiem by zdvojnásobilo čas vývoja bez prínosu pre MVP. |
+Tasks:
+- Calculate reactive spending totals and receipt counts via `StateFlow` in `ExpenseViewModel`.
+- Implement a period switcher (`Tento mesiac` / `Všetko`) in the hero spending card.
+- Display a modern gradient summary card with formatted EUR totals and active filter badges.
 
----
+#### User Story 1.3
 
-## 5. Aké technológie potrebujem?
+As a user, I want to add, edit, inspect, and delete purchases so that my expense
+records remain accurate and readable.
 
-| Oblasť | Technológia | Prečo |
-| --- | --- | --- |
-| **Jazyk** | **Kotlin** | Moderný, typovo bezpečný a oficiálne preferovaný jazyk pre natívny vývoj Android aplikácií. |
-| **UI Framework** | **Jetpack Compose + Material Design 3** | Deklaratívne a rýchle budovanie moderného rozhrania, vlastný Canvas pre animovaný kruhový graf. |
-| **Architektúra** | **MVVM + Repository Pattern** | Jasné oddelenie UI vrstvy, biznis logiky (`ViewModel`, `StateFlow`) a dátovej vrstvy (`Repository`). |
-| **Asynchrónnosť** | **Kotlin Coroutines & Flow** | Plynulé vykonávanie databázových operácií, práce so súbormi a GPS bez blokovania hlavného UI vlákna. |
-| **Lokálna databáza** | **Room Database (SQLite)** | Typovo bezpečná abstrakcia nad SQLite pre rýchle offline ukladanie transakcií, kategórií a ciest k fotkám. |
-| **Navigácia** | **Navigation Compose** | Prehľadné prepínanie medzi obrazovkami (Prehľad výdavkov, Pridanie/Editácia, Mapa, Štatistiky, Detail bločku). |
-| **Fotoaparát a súbory** | **CameraX** (alebo `TakePicture` + `FileProvider`) | Spoľahlivé snímanie bločkov priamo v aplikácii a bezpečné ukladanie do interného úložiska. |
-| **Strojové učenie (OCR)** | **Google ML Kit Text Recognition** | Bezplatné lokálne (on-device) rozpoznávanie textu z fotografie bločku bez nutnosti internetu. |
-| **Geolokácia** | **FusedLocationProviderClient** (Play Services Location) | Presné a energeticky úsporné získanie GPS súradníc pri vytváraní nákupu. |
-| **Mapové podklady** | **OSMDroid (OpenStreetMap)** | Interaktívna mapa s markermi nákupov ako open-source riešenie bez nutnosti platobnej karty a API kľúčov. |
-| **Obrázky** | **Coil Compose** | Rýchle asynchrónne načítavanie a cachovanie miniatúr a detailov bločkov v Compose. |
-| **Export dát** | **Natívny `PdfDocument` + CSV generátor + `ShareSheet**` | Vytvorenie PDF výkazu s fotkami a CSV tabuľky priamo v Androide bez externých platených knižníc. |
-
-**Odhadované prevádzkové náklady pre MVP:** 0 €. Všetky knižnice sú bezplatné / open-source a aplikácia nevyžaduje žiadny platený cloud ani API kľúče.
+Tasks:
+- Create sectioned `AddEditExpenseScreen` (Receipt & OCR, Purchase Details, Location & Note) with a sticky save action.
+- Implement photo attachment from camera or gallery.
+- Add input validation for amount and store title.
+- Create `ExpenseDetailScreen` with category header, notes, GPS action, and fullscreen zoomable receipt viewer.
+- Implement delete action with confirmation dialog and image file cleanup.
 
 ---
 
-## 6. Iniciatíva, epiky, user stories a akceptačné kritériá
+### Epic 2: OCR Receipt Scanning
 
-### Iniciatíva
+Users can scan physical paper receipts using their device camera or gallery to
+automatically extract purchase details.
 
-**Umožniť používateľom mať okamžitú kontrolu nad osobnými výdavkami a pokladničnými blokmi priamo v mobile, bez straty súkromia a bez potreby internetu.**
-Metrika úspechu pre MVP (overená na testovacom zariadení): používateľ pridá nový nákup vrátane fotky bločku a GPS polohy za menej než 15 sekúnd a úspešnosť automatického rozpoznania celkovej sumy z čitateľného bločku je aspoň 80 %.
+#### User Story 2.1
 
-### Ako čítať akceptačné kritériá (AC)
+As a user, I want to scan a receipt photo so that the store name, date, and
+price are recognized automatically.
 
-Každá user story obsahuje akceptačné kritériá vo formáte *Given / When / Then*. Značka určuje spôsob overenia:
+Tasks:
+- Implement `OcrHelper` with Google ML Kit Text Recognition (`TextRecognizerOptions.DEFAULT_OPTIONS`).
+- Process receipt images to detect known retail/fuel/pharmacy store titles or header candidates.
+- Parse total amount keywords (`spolu`, `celkom`, `k úhrade`, `suma`, `total`) and fallback currency values via regex.
+- Detect receipt dates via pattern matching.
 
-| Značka | Spôsob overenia | Kde beží |
-| --- | --- | --- |
-| `[unit]` | Unit test (JUnit) pre logiku, validáciu a parsovanie OCR | lokálne / CI |
-| `[db]` | Inštrumentovaný test Room databázy | Android emulátor / zariadenie |
-| `[build]` | Kompilácia projektu v Android Studio / Gradle | lokálne / CI |
-| `[device]` | Manuálne overenie na reálnom Android telefóne (kamera, GPS) | reálne zariadenie pred odovzdaním |
+#### User Story 2.2
 
----
+As a user, I want to review and apply recognized OCR data so that I can verify or
+correct any detection mistakes before saving.
 
-### Epik 0 — Základ aplikácie a offline perzistencia
-
-**US-0.1** Ako nový používateľ chcem aplikáciu otvoriť a okamžite začať pridávať výdavky bez registrácie, aby ma neodradilo prihlasovanie.
-
-* **AC-0.1.1** `[device]` Given prvé spustenie aplikácie, when otvorím aplikáciu, then sa zobrazí hlavná obrazovka Prehľad výdavkov (prázdny stav s tlačidlom **Pridať výdavok**) bez prihlasovacej obrazovky.
-
-**US-0.2** Ako používateľ chcem, aby moje údaje a fotky ostali uložené aj po zatvorení aplikácie alebo reštarte telefónu bez pripojenia na internet.
-
-* **AC-0.2.1** `[device]` Given pridané 3 výdavky s fotkami v režime lietadlo, when aplikáciu násilne ukončím a znovu otvorím, then všetky 3 záznamy aj s náhľadmi bločkov ostanú zachované.
-* **AC-0.2.2** `[db]` Given uložený záznam v Room databáze, when sa aktualizuje alebo vymaže, then zmena sa okamžite prejaví cez `Flow` v UI bez reštartu obrazovky.
+Tasks:
+- Display an OCR suggestion card inside `AddEditExpenseScreen`.
+- Allow one-tap application of detected store name and amount.
+- Provide manual editable form fields and a re-scan OCR action.
 
 ---
 
-### Epik 1 — Správa výdavkov (CRUD) a kategórie
+### Epic 3: GPS & Store Map Insights
 
-**US-1.1** Ako používateľ chcem pridať nový výdavok so sumou, názvom obchodu, kategóriou, dátumom a poznámkou, aby som mal presný záznam o nákupe.
+Users can record purchase locations and visualize their spending geography on an
+interactive map.
 
-* **AC-1.1.1** `[unit]` Given nezadaná alebo nulová suma (`0` alebo prázdne pole), when ťuknem na **Uložiť**, then sa zobrazí chyba *"Zadajte platnú sumu"* a záznam sa neuloží.
-* **AC-1.1.2** `[unit]` Given suma zadaná s čiarkou `"14,90"`, when uložím formulár, then sa uloží číselná hodnota `14.90`.
+#### User Story 3.1
 
-**US-1.2** Ako používateľ chcem vidieť chronologický zoznam svojich výdavkov a filtrovať ich podľa kategórie, aby som rýchlo našiel konkrétny nákup.
+As a user, I want my GPS location automatically recorded when adding a purchase
+so that I know where I spent money.
 
-* **AC-1.2.1** `[device]` Given uložené výdavky v kategóriách *Jedlo* a *Doprava*, when vyberiem filter *Jedlo*, then zoznam zobrazí iba výdavky z kategórie *Jedlo* a prepočíta celkovú zobrazenú sumu.
-* **AC-1.2.2** `[device]` Given výdavok bez priradenej fotky bločku, when sa zobrazí v zozname, then namiesto miniatúry fotky zobrazí ikonu priradenej kategórie.
+Tasks:
+- Implement `LocationHelper` using Google Play Services `FusedLocationProviderClient`.
+- Request runtime fine/coarse location permissions.
+- Fetch current GPS coordinates (`latitude` / `longitude`) automatically on new expense creation and on demand.
 
-**US-1.3** Ako používateľ chcem existujúci výdavok upraviť alebo vymazať, aby som vedel opraviť chybu alebo odstrániť neaktuálny záznam.
+#### User Story 3.2
 
-* **AC-1.3.1** `[device]` Given existujúci výdavok, when zmením sumu alebo kategóriu a uložím, then sa aktualizované údaje zobrazia v zozname aj v grafoch.
-* **AC-1.3.2** `[device]` Given výdavok s priradenou fotografiou bločku, when ho vymažem a potvrdím dialóg, then sa záznam odstráni z databázy a fyzický súbor fotky sa vymaže z interného úložiska telefónu.
+As a user, I want to see my purchases pinned on a map so that I can discover
+where I spend the most.
 
----
-
-### Epik 2 — Fotoaparát a digitálny archív bločkov
-
-**US-2.1** Ako používateľ chcem odfotiť pokladničný blok priamo pri zadávaní výdavku (alebo vybrať fotku z galérie), aby som mal doklad uložený pri transakcii.
-
-* **AC-2.1.1** `[device]` Given udelené povolenie na fotoaparát, when ťuknem na **Odfotiť bloček** a potvrdím snímku, then sa náhľad bločku zobrazí vo formulári a súbor sa uloží do interného úložiska aplikácie.
-* **AC-2.1.2** `[device]` Given zamietnuté povolenie na fotoaparát, when ťuknem na **Odfotiť bloček**, then sa zobrazí vysvetlenie s odkazom do Nastavení a aplikácia nespadne.
-
-**US-2.2** Ako používateľ chcem otvoriť uložený bloček na celú obrazovku a priblížiť ho, aby som vedel prečítať drobné položky pri reklamácii.
-
-* **AC-2.2.1** `[device]` Given výdavok s fotkou bločku, when ťuknem na náhľad bločku v detaile výdavku, then sa otvorí celoobrazovkový náhľad s podporou priblíženia gestom dvoch prstov (pinch-to-zoom).
+Tasks:
+- Integrate OpenStreetMap (`osmdroid`) without requiring a Google Maps API key.
+- Create `MapScreen` accessible from bottom navigation with a floating mode switcher (`Obchody` vs `Všetky bločky`).
+- Group expenses by store into `StoreInsight` aggregates (total spent, visit count, latest category/date).
+- Render custom round store cluster markers showing visit counts and totals.
+- Display an animated `StoreInsightCard` overlay when tapping a marker.
 
 ---
 
-### Epik 3 — Lokálne OCR skenovanie bločku (ML Kit)
+### Epic 4: Analytics & Financial Charts
 
-**US-3.1** Ako používateľ chcem, aby aplikácia po odfotení bločku automaticky rozpoznala sumu a obchod, aby som ich nemusel prepisovať ručne.
+Users can analyze their spending breakdown by category and timeframe.
 
-* **AC-3.1.1** `[unit]` Given OCR text obsahujúci `"LIDL Slovenská republika ... SPOLU 24,50 EUR"`, when prebehne parsovanie textu, then algoritmus extrahuje obchod `"Lidl"` a sumu `24.50`.
-* **AC-3.1.2** `[device]` Given odfotený ostrý bloček na reálnom zariadení, when OCR dokončí analýzu, then ponúkne rozpoznanú sumu a obchod na doplnenie jedným kliknutím.
-* **AC-3.1.3** `[device]` Given rozmazaný bloček alebo text bez rozpoznanej sumy, when OCR nenájde hodnotu, then aplikácia nezobrazí pádovú chybu a používateľ zadá sumu manuálne.
+#### User Story 4.1
 
----
+As a user, I want to view visual charts of my expenses grouped by category so
+that I understand my main spending areas.
 
-### Epik 4 — GPS geolokácia a interaktívna mapa nákupov
+Tasks:
+- Create scrollable `AnalyticsScreen` accessible from bottom navigation.
+- Display KPI summary cards for total amount and purchase count.
+- Calculate category totals, percentages, and item counts (`CategoryStat`).
+- Render an animated `DonutChart` with segment gaps and consistent `CategoryStyle` colors.
+- Render category breakdown cards with linear progress indicators.
 
-**US-4.1** Ako používateľ chcem, aby sa pri pridaní výdavku automaticky uložila moja aktuálna poloha, aby som vedel, kde som nakupoval.
+#### User Story 4.2
 
-* **AC-4.1.1** `[device]` Given zapnuté GPS a udelené povolenie polohy, when otvorím obrazovku pridania výdavku, then aplikácia načíta aktuálnu zemepisnú šírku a dĺžku.
-* **AC-4.1.2** `[device]` Given zamietnuté povolenie polohy, when uložím výdavok, then sa výdavok uloží bez GPS súradníc (`null`) a zobrazí sa v textovom zozname.
+As a user, I want to filter analytics by period so that I can inspect specific
+months or all-time statistics.
 
-**US-4.2** Ako používateľ chcem vidieť svoje nákupy ako špendlíky na mape, aby som mal priestorový prehľad o svojich výdavkoch.
-
-* **AC-4.2.1** `[device]` Given 3 výdavky s uloženými GPS súradnicami, when otvorím kartu **Mapa**, then sa na mape (OSMDroid) zobrazia 3 markery; po kliknutí na marker sa zobrazí názov obchodu, suma a kategória.
-* **AC-4.2.2** `[device]` Given zvolený filter kategórie na mape, then sa na mape zobrazia iba markery patriace do danej kategórie.
-
----
-
-### Epik 5 — Štatistiky, grafy a export dát
-
-**US-5.1** Ako používateľ chcem vidieť kruhový graf výdavkov podľa kategórií a prepínať obdobie, aby som pochopil svoje finančné návyky.
-
-* **AC-5.1.1** `[unit]` Given výdavky *Jedlo 60 €* a *Doprava 40 €*, when sa vypočítajú podiely pre graf, then *Jedlo* tvorí `60 %` a *Doprava* `40 %`.
-* **AC-5.1.2** `[device]` Given prepínač obdobia (*Tento mesiac* / *Všetko*), when prepnem filter, then sa kruhový graf a celková suma prepočítajú podľa zvoleného obdobia.
-
-**US-5.2** Ako používateľ chcem vyexportovať svoje výdavky do CSV alebo PDF súboru a zdieľať ich, aby som ich mohol odoslať e-mailom alebo uložiť do cloudu.
-
-* **AC-5.2.1** `[unit]` Given zoznam výdavkov so slovenskou diakritikou, when sa vygeneruje CSV súbor, then obsahuje správne oddelené stĺpce (Dátum, Obchod, Kategória, Suma, Poznámka) s UTF-8 kódovaním.
-* **AC-5.2.2** `[device]` Given aspoň jeden uložený výdavok, when ťuknem na **Exportovať PDF**, then sa vygeneruje PDF dokument s tabuľkou výdavkov a priloženými fotografiami bločkov a otvorí sa systémový Android ShareSheet.
+Tasks:
+- Implement `AnalyticsPeriod` enum (`ALL_TIME`, `THIS_MONTH`, `SPECIFIC_MONTH`).
+- Create `MonthPickerDialog` with year navigation and 3x4 month grid.
+- Add previous/next month quick controls and recalculate stats reactively.
 
 ---
 
-### Plán realizácie (Release plan)
+### Epic 5: Calendar & Date Range Filtering
 
-| Krok | Obsah | User Stories |
-| --- | --- | --- |
-| 1 | Inicializácia Android projektu (Kotlin, Compose, Material 3), navigácia | US-0.1 |
-| 2 | Room databáza (Entity, DAO, Repository) a základné CRUD operácie | US-0.2, 1.1 – 1.3 |
-| 3 | Integrácia fotoaparátu, ukladanie fotiek do interného úložiska a Detail/Zoom bločku | US-2.1, 2.2 |
-| 4 | Lokálne OCR skenovanie cez Google ML Kit a parser sumy/obchodu | US-3.1 |
-| 5 | Získavanie GPS polohy (`FusedLocationProviderClient`) a mapa (OSMDroid) | US-4.1, 4.2 |
-| 6 | Obrazovka štatistík s animovaným kruhovým grafom (Donut Chart) | US-5.1 |
-| 7 | Generovanie CSV a PDF výkazu s fotkami + systémový ShareSheet | US-5.2 |
-| 8 | Testovanie na reálnom zariadení (Motorola Edge 40), ladenie UI a finalizácia | všetky (NFR) |
+Users can inspect spending for specific days or custom date ranges.
+
+#### User Story 5.1
+
+As a user, I want to pick a specific date from a calendar to see purchases made
+on that day.
+
+Tasks:
+- Create custom `ExpenseCalendarDialog` with European Monday-first grid.
+- Precompute daily purchase counts to render day indicator dots and receipt icons.
+- Filter the expense list by selected calendar day with a dismissible filter badge.
+
+#### User Story 5.2
+
+As a user, I want to filter purchases by a custom date range (From – To) so
+that I can review specific trips or periods.
+
+Tasks:
+- Integrate Material 3 `DateRangePicker` inside `DatePickerDialog`.
+- Filter expenses between start-of-day and end-of-day timestamps.
+- Add an active date-range filter badge with clear action in the hero card.
+
+---
+
+### Epic 6: PDF & CSV Exporting
+
+Users can export their purchase data for external record-keeping or spreadsheet
+analysis.
+
+#### User Story 6.1
+
+As a user, I want to export my expenses to a PDF report with receipt images so
+that I can print or archive my records.
+
+Tasks:
+- Implement `ExportHelper.exportToPdf` using Android `PdfDocument`.
+- Generate multi-page A4 PDF documents with summary headers and paginated expense tables.
+- Embed up to 6 scaled receipt photos into an attachment gallery page.
+- Share generated files securely via `FileProvider` and Android ShareSheet.
+
+#### User Story 6.2
+
+As a user, I want to export my expenses to CSV format so that I can open my
+data in Microsoft Excel or Google Sheets.
+
+Tasks:
+- Implement `ExportHelper.exportToCsv` with UTF-8 BOM and semicolon delimiters.
+- Store exported files in `context.cacheDir/exports`.
+- Share CSV files via Android system share intent.
+
+---
+
+### Epic 7: User Authentication & Account Isolation
+
+Users can sign in with Google or use the application in local guest mode with
+isolated per-account data.
+
+#### User Story 7.1
+
+As a user, I want to choose between Google Sign-In and Guest mode on launch so
+that I can decide how my data is stored.
+
+Tasks:
+- Create `AuthScreen` welcome view.
+- Option 1: "Prihlásiť sa cez Google" (Google Sign-In & Registration).
+- Option 2: "Pokračovať bez prihlásenia" (Local Guest mode).
+- Integrate Google Sign-In SDK launcher and `GoogleAccountPickerDialog` fallback (device accounts via `AccountManager` or manual Gmail entry).
+
+#### User Story 7.2
+
+As a user, I want my purchase records and statistics isolated to my account so
+that each user has private data.
+
+Tasks:
+- Add `userId` field to `Expense` Room entity.
+- Upgrade `AppDatabase` to version 2 with destructive migration fallback.
+- Filter `ExpenseDao` queries by `userId`.
+- Dynamically switch `ExpenseViewModel` flows via `flatMapLatest` when `currentUser` changes.
+- Persist active user session metadata in `SharedPreferences` (`user_prefs`).
+
+#### User Story 7.3
+
+As a user, I want to view my account details and sign out so that I can switch
+accounts cleanly.
+
+Tasks:
+- Display a compact user avatar button in the `ExpenseListScreen` top bar.
+- Open an account dialog showing user name, email, and Sign-In / Sign-Out actions.
+- Clear saved session on sign-out and navigate back to `AuthScreen`.
+
+---
+
+## MVP
+
+The ReceiptTracker MVP includes:
+
+- Expense list management (add, edit, detail view, delete, full-text search).
+- Date-grouped transactions, category filtering, and monthly/all-time totals.
+- ML Kit OCR receipt scanning from camera and gallery.
+- GPS location capture and OpenStreetMap store insight map.
+- Category analytics with animated donut chart and period filters.
+- Calendar day and date range filtering.
+- PDF (with photo gallery) and CSV data export.
+- Dual launch flow (Google Sign-In & Guest Mode) with per-user Room isolation.
+
+## Non-Goals
+
+The following features are currently outside the project scope:
+
+- Multi-currency conversion rates.
+- Automatic cloud backup or remote REST synchronization server.
+- Shared household budgets or group expense splitting.
+- Bank account SMS or Open Banking API auto-sync.
+
+---
+
+## Technology
+
+### Mobile Application
+
+- Android SDK (`compileSdk 34`, `minSdk 26`, `targetSdk 34`)
+- Kotlin `2.0.21` (JVM target 17)
+- Jetpack Compose (Compose BOM `2024.05.00`, Material 3, Edge-to-Edge)
+- Compose Navigation (`2.7.7`) with bottom `NavigationBar`
+- AndroidX Lifecycle `AndroidViewModel` & Kotlin `StateFlow` / Coroutines
+
+### Local Data
+
+- Room Database (`2.6.1`) backed by SQLite (`receipt_tracker_db`, schema v2)
+- `SharedPreferences` (`user_prefs`) for active session metadata
+- App-private internal storage (`filesDir/receipt_images`) and `cacheDir/exports` via `FileProvider`
+
+### External Libraries & Device Services
+
+- ML Kit Text Recognition (`play-services-mlkit-text-recognition:19.0.0`)
+- Google Play Services Location (`play-services-location:21.2.0`)
+- Google Sign-In & Credential Manager (`play-services-auth:21.2.0`, `androidx.credentials:1.3.0`, `googleid:1.1.1`)
+- OpenStreetMap (`osmdroid-android:6.1.18`)
+- Coil Compose (`2.6.0`) for image loading
+
+---
+
+## Implemented Scope
+
+ReceiptTracker is feature-complete for the planned mobile application scope.
+
+Implemented functionality includes:
+
+- Local Room database (`AppDatabase` v2) with per-user `userId` isolation.
+- Full expense CRUD with camera/gallery photo attachments and fullscreen photo viewer.
+- On-device ML Kit receipt OCR processing (store name, total amount, and date detection).
+- GPS location capture and interactive OpenStreetMap visualization (store clusters & individual pins).
+- Scrollable analytics screen with KPI cards, animated donut chart, category breakdown bars, and period/month filters.
+- Custom interactive calendar dialog with daily purchase indicators.
+- Material 3 `DateRangePicker` integration.
+- Multi-page A4 PDF report generation with embedded receipt thumbnails and UTF-8 BOM CSV export.
+- Dual launch flow (Google Sign-In / device account picker & Guest mode) and TopBar account modal.
+- Unified Light and Dark Material 3 emerald theme (`ReceiptTrackerTheme`) with consistent `CategoryStyle` icons and colors.
+
+---
+
+## Architecture Boundaries
+
+Room (SQLite) is the single local runtime source of truth for all expenses.
+
+- UI screens are stateless/reactive Compose views observing `StateFlow` streams exposed by `ExpenseViewModel`.
+- `ExpenseRepository` mediates all database reads and writes through `ExpenseDao`.
+- Hardware and platform integrations (`OcrHelper`, `LocationHelper`, `GoogleAuthHelper`, `ExportHelper`, `FileHelper`) are isolated as stateless helper objects in `sk.receipttracker.util`.
+- Google Sign-In establishes local session identity (`userId`) for querying Room; there is no remote backend database or cloud sync layer.
+- Photos remain stored in app-private internal storage and are only shared externally on explicit user export via scoped `FileProvider` URIs.
+
+---
+
+## Release Status
+
+Current release configuration in `app/build.gradle.kts`:
+
+- Version: `1.0`
+- Android `versionCode`: `1`
+- Application ID / Namespace: `sk.receipttracker`
+
+Android debug APK artifacts are generated via Gradle:
+`app/build/outputs/apk/debug/app-debug.apk`

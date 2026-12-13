@@ -2,6 +2,7 @@ package sk.receipttracker.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -10,12 +11,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Wallet
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,36 +27,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import sk.receipttracker.ui.theme.CategoryStyle
 import sk.receipttracker.ui.viewmodel.AnalyticsPeriod
 import sk.receipttracker.ui.viewmodel.CategoryStat
 import sk.receipttracker.ui.viewmodel.ExpenseViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
-
-val CATEGORY_COLORS = listOf(
-    Color(0xFF006D44), // Emerald
-    Color(0xFF1976D2), // Blue
-    Color(0xFFFF9800), // Orange
-    Color(0xFFE91E63), // Pink
-    Color(0xFF9C27B0), // Purple
-    Color(0xFF009688), // Teal
-    Color(0xFF607D8B), // Blue Grey
-    Color(0xFFFF5722)  // Deep Orange
-)
-
-fun getCategoryColor(index: Int): Color {
-    return CATEGORY_COLORS[index % CATEGORY_COLORS.size]
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalyticsScreen(
     viewModel: ExpenseViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: (() -> Unit)? = null
 ) {
     val categoryStats by viewModel.categoryStats.collectAsState()
     val periodTotalSpent by viewModel.periodTotalSpent.collectAsState()
@@ -65,256 +53,339 @@ fun AnalyticsScreen(
     var showMonthDialog by remember { mutableStateOf(false) }
 
     Scaffold(
+        contentWindowInsets = WindowInsets.statusBars,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Štatistiky a Grafy", fontWeight = FontWeight.Bold) },
+                title = {
+                    Column {
+                        Text(
+                            text = "Štatistiky",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "Prehľad výdavkov podľa kategórií",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Späť")
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Späť")
+                        }
                     }
                 },
                 actions = {
                     IconButton(onClick = { showMonthDialog = true }) {
                         Icon(
-                            imageVector = Icons.Default.CalendarMonth,
+                            imageVector = Icons.Rounded.CalendarMonth,
                             contentDescription = "Vybrať mesiac",
-                            tint = if (currentPeriod == AnalyticsPeriod.SPECIFIC_MONTH) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
+                            tint = if (currentPeriod == AnalyticsPeriod.SPECIFIC_MONTH) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onBackground
+                            }
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
         }
     ) { paddingValues ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(paddingValues),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Period selector tabs
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                AnalyticsPeriod.values().forEachIndexed { index, period ->
-                    SegmentedButton(
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = AnalyticsPeriod.values().size),
-                        onClick = {
-                            if (period == AnalyticsPeriod.SPECIFIC_MONTH) {
-                                showMonthDialog = true
-                            } else {
-                                viewModel.setAnalyticsPeriod(period)
-                            }
-                        },
-                        selected = period == currentPeriod
-                    ) {
-                        Text(
-                            text = if (period == AnalyticsPeriod.SPECIFIC_MONTH && currentPeriod == AnalyticsPeriod.SPECIFIC_MONTH) {
-                                val cal = Calendar.getInstance().apply {
-                                    set(Calendar.YEAR, analyticsMonth.first)
-                                    set(Calendar.MONTH, analyticsMonth.second)
+            // Period Selector
+            item(key = "period_selector") {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    AnalyticsPeriod.entries.forEachIndexed { index, period ->
+                        SegmentedButton(
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = AnalyticsPeriod.entries.size
+                            ),
+                            onClick = {
+                                if (period == AnalyticsPeriod.SPECIFIC_MONTH) {
+                                    showMonthDialog = true
+                                } else {
+                                    viewModel.setAnalyticsPeriod(period)
                                 }
-                                val sdf = SimpleDateFormat("LLL yyyy", Locale("sk", "SK"))
-                                sdf.format(cal.time)
-                            } else {
-                                period.title
                             },
-                            maxLines = 1,
-                            fontSize = 12.sp
-                        )
+                            selected = period == currentPeriod
+                        ) {
+                            Text(
+                                text = if (period == AnalyticsPeriod.SPECIFIC_MONTH && currentPeriod == AnalyticsPeriod.SPECIFIC_MONTH) {
+                                    val cal = Calendar.getInstance().apply {
+                                        set(Calendar.YEAR, analyticsMonth.first)
+                                        set(Calendar.MONTH, analyticsMonth.second)
+                                    }
+                                    SimpleDateFormat("LLL yyyy", Locale("sk", "SK")).format(cal.time)
+                                } else {
+                                    period.title
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
 
             // Month navigation bar when SPECIFIC_MONTH is active
             if (currentPeriod == AnalyticsPeriod.SPECIFIC_MONTH) {
-                val currentMonthLabel = remember(analyticsMonth) {
-                    val cal = Calendar.getInstance().apply {
-                        set(Calendar.YEAR, analyticsMonth.first)
-                        set(Calendar.MONTH, analyticsMonth.second)
+                item(key = "month_nav") {
+                    val currentMonthLabel = remember(analyticsMonth) {
+                        val cal = Calendar.getInstance().apply {
+                            set(Calendar.YEAR, analyticsMonth.first)
+                            set(Calendar.MONTH, analyticsMonth.second)
+                        }
+                        val sdf = SimpleDateFormat("LLLL yyyy", Locale("sk", "SK"))
+                        val name = sdf.format(cal.time)
+                        name.replaceFirstChar {
+                            if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()
+                        }
                     }
-                    val sdf = SimpleDateFormat("LLLL yyyy", Locale("sk", "SK"))
-                    val name = sdf.format(cal.time)
-                    name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
-                }
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        IconButton(
-                            onClick = {
-                                val cal = Calendar.getInstance().apply {
-                                    set(Calendar.YEAR, analyticsMonth.first)
-                                    set(Calendar.MONTH, analyticsMonth.second)
-                                    add(Calendar.MONTH, -1)
-                                }
-                                viewModel.setAnalyticsMonth(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH))
-                            }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Predchádzajúci mesiac")
-                        }
-
-                        TextButton(onClick = { showMonthDialog = true }) {
-                            Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = currentMonthLabel,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-
-                        IconButton(
-                            onClick = {
-                                val cal = Calendar.getInstance().apply {
-                                    set(Calendar.YEAR, analyticsMonth.first)
-                                    set(Calendar.MONTH, analyticsMonth.second)
-                                    add(Calendar.MONTH, 1)
+                            IconButton(
+                                onClick = {
+                                    val cal = Calendar.getInstance().apply {
+                                        set(Calendar.YEAR, analyticsMonth.first)
+                                        set(Calendar.MONTH, analyticsMonth.second)
+                                        add(Calendar.MONTH, -1)
+                                    }
+                                    viewModel.setAnalyticsMonth(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH))
                                 }
-                                viewModel.setAnalyticsMonth(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH))
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Predchádzajúci mesiac")
                             }
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nasledujúci mesiac")
+
+                            TextButton(onClick = { showMonthDialog = true }) {
+                                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = currentMonthLabel,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    val cal = Calendar.getInstance().apply {
+                                        set(Calendar.YEAR, analyticsMonth.first)
+                                        set(Calendar.MONTH, analyticsMonth.second)
+                                        add(Calendar.MONTH, 1)
+                                    }
+                                    viewModel.setAnalyticsMonth(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH))
+                                }
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Nasledujúci mesiac")
+                            }
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Summary Card (Total amount and purchase count for the selected period/month)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f))
-            ) {
+            // KPI Summary Row
+            item(key = "kpi_row") {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "Počet nákupov",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Default.Receipt,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Wallet,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Celkom",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = String.format(Locale.US, "%.2f €", periodTotalSpent),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Nákupy",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "$periodExpenseCount",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                    }
-
-                    VerticalDivider(modifier = Modifier.height(36.dp))
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "Celková suma",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.2f €", periodTotalSpent),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
             if (categoryStats.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.PieChart,
-                            contentDescription = null,
-                            modifier = Modifier.size(72.dp),
-                            tint = Color.Gray
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Žiadne dáta pre vybrané obdobie",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Color.Gray
-                        )
+                item(key = "empty_analytics") {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(36.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PieChart,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                text = "Žiadne dáta pre vybrané obdobie",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Skúste vybrať iný mesiac alebo pridajte nový výdavok.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             } else {
-                // Donut Chart
-                DonutChart(
-                    stats = categoryStats,
-                    totalSpent = periodTotalSpent,
-                    modifier = Modifier
-                        .size(220.dp)
-                        .padding(8.dp)
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Text(
-                    text = "Rozdelenie podľa kategórií",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Breakdown list
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
-                ) {
-                    items(categoryStats) { stat ->
-                        val colorIndex = categoryStats.indexOf(stat)
-                        CategoryStatItem(stat = stat, color = getCategoryColor(colorIndex))
+                // Donut Chart Card
+                item(key = "donut_chart") {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            DonutChart(
+                                stats = categoryStats,
+                                totalSpent = periodTotalSpent,
+                                modifier = Modifier.size(216.dp)
+                            )
+                        }
                     }
                 }
+
+                // Breakdown section header
+                item(key = "breakdown_header") {
+                    Text(
+                        text = "Rozdelenie podľa kategórií",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+
+                items(categoryStats, key = { it.category }) { stat ->
+                    CategoryStatItem(stat = stat)
+                }
+            }
+
+            item(key = "bottom_spacer") {
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
 
-    // Month Selector Dialog
     if (showMonthDialog) {
         MonthPickerDialog(
             currentYear = analyticsMonth.first,
@@ -345,6 +416,7 @@ fun MonthPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -352,7 +424,7 @@ fun MonthPickerDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { selectedYear-- }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Predchádzajúci rok")
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Predchádzajúci rok")
                 }
                 Text(
                     text = "$selectedYear",
@@ -360,13 +432,12 @@ fun MonthPickerDialog(
                     style = MaterialTheme.typography.titleLarge
                 )
                 IconButton(onClick = { selectedYear++ }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nasledujúci rok")
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Nasledujúci rok")
                 }
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // 3x4 grid for 12 months
                 for (row in 0 until 4) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -378,7 +449,7 @@ fun MonthPickerDialog(
                             Button(
                                 onClick = { selectedMonth = monthIdx },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = if (isSelected) {
                                     ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                                 } else {
@@ -391,7 +462,7 @@ fun MonthPickerDialog(
                             ) {
                                 Text(
                                     text = monthNames[monthIdx].take(3),
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 13.sp
                                 )
                             }
@@ -402,9 +473,8 @@ fun MonthPickerDialog(
         },
         confirmButton = {
             Button(
-                onClick = {
-                    onMonthSelected(selectedYear, selectedMonth)
-                }
+                onClick = { onMonthSelected(selectedYear, selectedMonth) },
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Text("Zvoliť mesiac")
             }
@@ -429,30 +499,41 @@ fun DonutChart(
         animatedProgress.snapTo(0f)
         animatedProgress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 800)
+            animationSpec = tween(durationMillis = 750)
         )
     }
+
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
 
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 32.dp.toPx()
+        Canvas(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+            val strokeWidth = 24.dp.toPx()
+
+            // Background track ring
+            drawCircle(
+                color = trackColor.copy(alpha = 0.5f),
+                style = Stroke(width = strokeWidth)
+            )
+
+            val gapDegrees = if (stats.size > 1) 4f else 0f
             var currentAngle = -90f
 
-            stats.forEachIndexed { index, stat ->
-                val sweepAngle = (stat.percentage / 100f * 360f) * animatedProgress.value
-                val color = getCategoryColor(index)
+            stats.forEach { stat ->
+                val fullSweep = stat.percentage / 100f * 360f
+                val adjustedSweep = (fullSweep - gapDegrees).coerceAtLeast(1f) * animatedProgress.value
+                val color = CategoryStyle.get(stat.category).color
 
                 drawArc(
                     color = color,
-                    startAngle = currentAngle,
-                    sweepAngle = sweepAngle,
+                    startAngle = currentAngle + gapDegrees / 2f,
+                    sweepAngle = adjustedSweep,
                     useCenter = false,
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 )
-                currentAngle += sweepAngle
+                currentAngle += fullSweep * animatedProgress.value
             }
         }
 
@@ -460,8 +541,9 @@ fun DonutChart(
             Text(
                 text = "Spolu",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.Gray
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = String.format(Locale.US, "%.2f €", totalSpent),
                 style = MaterialTheme.typography.titleLarge,
@@ -473,57 +555,77 @@ fun DonutChart(
 }
 
 @Composable
-fun CategoryStatItem(stat: CategoryStat, color: Color) {
-    Card(
+fun CategoryStatItem(stat: CategoryStat) {
+    val style = remember(stat.category) { CategoryStyle.get(stat.category) }
+
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stat.category,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = String.format(Locale.US, "%.2f € (%.1f%%)", stat.total, stat.percentage),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(style.containerColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = style.icon,
+                        contentDescription = null,
+                        tint = style.color,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stat.category,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${stat.count} ${if (stat.count == 1) "nákup" else if (stat.count in 2..4) "nákupy" else "nákupov"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = String.format(Locale.US, "%.2f €", stat.total),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = String.format(Locale.US, "%.1f%%", stat.percentage),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.color
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             LinearProgressIndicator(
-                progress = { stat.percentage / 100f },
+                progress = { (stat.percentage / 100f).coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp)),
-                color = color,
-                trackColor = Color.LightGray.copy(alpha = 0.4f)
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Počet nákupov: ${stat.count}",
-                fontSize = 11.sp,
-                color = Color.Gray
+                color = style.color,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
         }
     }
