@@ -150,24 +150,7 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
 
     // Store Insights: Groups expenses with location by store name/title
     val storeInsights: StateFlow<List<sk.receipttracker.data.model.StoreInsight>> = expensesWithLocation.combine(expensesWithLocation) { list, _ ->
-        list.groupBy { it.title.trim() }
-            .mapNotNull { (storeName, storeExpenses) ->
-                val firstValidLocation = storeExpenses.firstOrNull { it.latitude != null && it.longitude != null }
-                if (firstValidLocation != null) {
-                    val totalAmount = storeExpenses.sumOf { it.amount }
-                    val latestExpense = storeExpenses.maxByOrNull { it.date } ?: firstValidLocation
-                    sk.receipttracker.data.model.StoreInsight(
-                        storeName = storeName,
-                        totalAmount = totalAmount,
-                        count = storeExpenses.size,
-                        latitude = firstValidLocation.latitude!!,
-                        longitude = firstValidLocation.longitude!!,
-                        latestCategory = latestExpense.category,
-                        latestDate = latestExpense.date
-                    )
-                } else null
-            }
-            .sortedByDescending { it.totalAmount }
+        ExpenseLogic.computeStoreInsights(list)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -176,12 +159,7 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
 
     // Dynamic list of all categories (Default categories + any custom categories, with "Iné" always kept at the end)
     val allCategories: StateFlow<List<String>> = allExpenses.combine(allExpenses) { list, _ ->
-        val baseWithoutIne = Expense.DEFAULT_CATEGORIES.filter { !it.equals("Iné", ignoreCase = true) }
-        val customCats = list.map { it.category.trim() }
-            .filter { it.isNotBlank() && !it.equals("Iné", ignoreCase = true) }
-            .distinct()
-        val allOtherCats = (baseWithoutIne + customCats).distinct()
-        allOtherCats + "Iné"
+        ExpenseLogic.buildAllCategories(list)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -199,67 +177,20 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         @Suppress("UNCHECKED_CAST")
         val expenses = args[0] as List<Expense>
         val category = args[1] as String?
-        val query = (args[2] as String).trim()
+        val query = args[2] as String
         @Suppress("UNCHECKED_CAST")
         val range = args[3] as Pair<Long, Long>?
         val singleDateMillis = args[4] as Long?
         val currentMonthOnly = args[5] as Boolean
 
-        val currentMonthRange = if (currentMonthOnly && range == null && singleDateMillis == null) {
-            val calStart = Calendar.getInstance().apply {
-                set(Calendar.DAY_OF_MONTH, 1)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            val calEnd = (calStart.clone() as Calendar).apply {
-                set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
-                set(Calendar.HOUR_OF_DAY, 23)
-                set(Calendar.MINUTE, 59)
-                set(Calendar.SECOND, 59)
-                set(Calendar.MILLISECOND, 999)
-            }
-            Pair(calStart.timeInMillis, calEnd.timeInMillis)
-        } else null
-
-        expenses.filter { expense ->
-            val matchesQuery = if (query.isBlank()) {
-                true
-            } else {
-                expense.title.contains(query, ignoreCase = true) ||
-                        expense.note.contains(query, ignoreCase = true)
-            }
-
-            val matchesCategory = if (category == null) {
-                true
-            } else {
-                expense.category.equals(category, ignoreCase = true)
-            }
-
-            val matchesRange = if (range == null) {
-                true
-            } else {
-                expense.date in range.first..range.second
-            }
-
-            val matchesSingleDate = if (singleDateMillis == null) {
-                true
-            } else {
-                val calExpense = Calendar.getInstance().apply { timeInMillis = expense.date }
-                val calFilter = Calendar.getInstance().apply { timeInMillis = singleDateMillis }
-                calExpense.get(Calendar.YEAR) == calFilter.get(Calendar.YEAR) &&
-                        calExpense.get(Calendar.DAY_OF_YEAR) == calFilter.get(Calendar.DAY_OF_YEAR)
-            }
-
-            val matchesCurrentMonth = if (currentMonthRange != null) {
-                expense.date in currentMonthRange.first..currentMonthRange.second
-            } else {
-                true
-            }
-
-            matchesQuery && matchesCategory && matchesRange && matchesSingleDate && matchesCurrentMonth
-        }
+        ExpenseLogic.filterExpenses(
+            expenses = expenses,
+            category = category,
+            query = query,
+            dateRange = range,
+            selectedDateMillis = singleDateMillis,
+            isCurrentMonthOnly = currentMonthOnly
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -279,7 +210,7 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         _analyticsPeriod,
         _analyticsMonth
     ) { expenses, period, (year, month) ->
-        getFilteredAnalyticsExpenses(expenses, period, year, month).size
+        ExpenseLogic.filterAnalyticsExpenses(expenses, period, year, month).size
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -291,23 +222,8 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         _analyticsPeriod,
         _analyticsMonth
     ) { expenses, period, (year, month) ->
-        val filtered = getFilteredAnalyticsExpenses(expenses, period, year, month)
-        val total = filtered.sumOf { it.amount }
-        if (total == 0.0) {
-            emptyList()
-        } else {
-            filtered.groupBy { it.category }
-                .map { (cat, list) ->
-                    val sum = list.sumOf { it.amount }
-                    CategoryStat(
-                        category = cat,
-                        total = sum,
-                        percentage = ((sum / total) * 100).toFloat(),
-                        count = list.size
-                    )
-                }
-                .sortedByDescending { it.total }
-        }
+        val filtered = ExpenseLogic.filterAnalyticsExpenses(expenses, period, year, month)
+        ExpenseLogic.computeCategoryStats(filtered)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -321,47 +237,6 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = 0.0
     )
-
-    private fun getFilteredAnalyticsExpenses(
-        expenses: List<Expense>,
-        period: AnalyticsPeriod,
-        selectedYear: Int,
-        selectedMonth: Int
-    ): List<Expense> {
-        return when (period) {
-            AnalyticsPeriod.ALL_TIME -> expenses
-            AnalyticsPeriod.THIS_MONTH -> {
-                val cal = Calendar.getInstance().apply {
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-                val startOfMonth = cal.timeInMillis
-                expenses.filter { it.date >= startOfMonth }
-            }
-            AnalyticsPeriod.SPECIFIC_MONTH -> {
-                val calStart = Calendar.getInstance().apply {
-                    set(Calendar.YEAR, selectedYear)
-                    set(Calendar.MONTH, selectedMonth)
-                    set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-                val calEnd = (calStart.clone() as Calendar).apply {
-                    set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
-                    set(Calendar.HOUR_OF_DAY, 23)
-                    set(Calendar.MINUTE, 59)
-                    set(Calendar.SECOND, 59)
-                    set(Calendar.MILLISECOND, 999)
-                }
-                expenses.filter { it.date in calStart.timeInMillis..calEnd.timeInMillis }
-            }
-        }
-    }
 
     fun setAnalyticsPeriod(period: AnalyticsPeriod) {
         _analyticsPeriod.value = period
@@ -386,23 +261,7 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
 
     fun setDateRange(fromMillis: Long?, toMillis: Long?) {
         if (fromMillis != null && toMillis != null) {
-            val startOfDay = Calendar.getInstance().apply {
-                timeInMillis = fromMillis
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-
-            val endOfDay = Calendar.getInstance().apply {
-                timeInMillis = toMillis
-                set(Calendar.HOUR_OF_DAY, 23)
-                set(Calendar.MINUTE, 59)
-                set(Calendar.SECOND, 59)
-                set(Calendar.MILLISECOND, 999)
-            }.timeInMillis
-
-            _dateRange.value = Pair(startOfDay, endOfDay)
+            _dateRange.value = ExpenseLogic.dayRangeBounds(fromMillis, toMillis)
             _selectedDateMillis.value = null
         } else {
             _dateRange.value = null

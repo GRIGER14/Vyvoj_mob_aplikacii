@@ -45,6 +45,8 @@ import coil.compose.AsyncImage
 import sk.receipttracker.data.model.Expense
 import sk.receipttracker.ui.components.ExpenseCalendarDialog
 import sk.receipttracker.ui.theme.CategoryStyle
+import sk.receipttracker.ui.viewmodel.ExpenseLogic
+import sk.receipttracker.ui.viewmodel.ExpenseValidationResult
 import sk.receipttracker.ui.viewmodel.ExpenseViewModel
 import sk.receipttracker.util.FileHelper
 import sk.receipttracker.util.OcrResult
@@ -203,31 +205,34 @@ fun AddEditExpenseScreen(
     }
 
     fun submitExpense() {
-        val amount = amountText.toDoubleOrNull()
-        if (title.isBlank()) {
-            Toast.makeText(context, "Zadajte názov výdavku alebo obchodu", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (amount == null || amount <= 0.0) {
-            Toast.makeText(context, "Zadajte platnú sumu výdavku", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        viewModel.saveExpense(
-            title = title.trim(),
-            amount = amount,
-            category = category,
-            photoPath = photoPath,
-            latitude = latitude,
-            longitude = longitude,
-            note = note.trim(),
-            date = selectedDateMillis,
-            existingId = expenseId ?: 0L,
-            onSuccess = {
-                Toast.makeText(context, "Výdavok bol úspešne uložený", Toast.LENGTH_SHORT).show()
-                onNavigateBack()
+        val validation = ExpenseLogic.validateExpenseInput(title, amountText)
+        when (validation) {
+            ExpenseValidationResult.EmptyTitle -> {
+                Toast.makeText(context, "Zadajte názov výdavku alebo obchodu", Toast.LENGTH_SHORT).show()
+                return
             }
-        )
+            ExpenseValidationResult.InvalidAmount -> {
+                Toast.makeText(context, "Zadajte platnú sumu výdavku", Toast.LENGTH_SHORT).show()
+                return
+            }
+            is ExpenseValidationResult.Valid -> {
+                viewModel.saveExpense(
+                    title = validation.trimmedTitle,
+                    amount = validation.amount,
+                    category = category,
+                    photoPath = photoPath,
+                    latitude = latitude,
+                    longitude = longitude,
+                    note = note.trim(),
+                    date = selectedDateMillis,
+                    existingId = expenseId ?: 0L,
+                    onSuccess = {
+                        Toast.makeText(context, "Výdavok bol úspešne uložený", Toast.LENGTH_SHORT).show()
+                        onNavigateBack()
+                    }
+                )
+            }
+        }
     }
 
     Scaffold(

@@ -52,7 +52,7 @@ object OcrHelper {
         }
     }
 
-    private fun parseVisionText(text: String): OcrResult {
+    internal fun parseVisionText(text: String): OcrResult {
         val lines = text.lines().map { it.trim() }.filter { it.isNotBlank() }
 
         // 1. Detect Store Name

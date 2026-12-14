@@ -22,6 +22,29 @@ import java.util.Locale
 object ExportHelper {
 
     /**
+     * Builds UTF-8 BOM + semicolon-delimited CSV bytes for Excel and Google Sheets compatibility.
+     */
+    internal fun buildCsvBytes(expenses: List<Expense>): ByteArray {
+        val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        val sb = StringBuilder()
+        sb.append("ID;Dátum;Názov;Kategória;Suma (€);GPS Šírka;GPS Dĺžka;Poznámka;Má bloček\n")
+
+        expenses.forEach { expense ->
+            val hasPhoto = if (!expense.photoPath.isNullOrBlank()) "Áno" else "Nie"
+            val lat = expense.latitude?.toString() ?: ""
+            val lon = expense.longitude?.toString() ?: ""
+            val safeNote = expense.note.replace(";", ",")
+            val safeTitle = expense.title.replace(";", ",")
+
+            sb.append(
+                "${expense.id};${expense.formattedDate()};$safeTitle;${expense.category};${String.format(Locale.US, "%.2f", expense.amount)};$lat;$lon;$safeNote;$hasPhoto\n"
+            )
+        }
+
+        return bom + sb.toString().toByteArray(Charsets.UTF_8)
+    }
+
+    /**
      * Exports expenses to CSV format with UTF-8 BOM for Microsoft Excel / Sheets compatibility.
      */
     fun exportToCsv(context: Context, expenses: List<Expense>): Uri {
@@ -32,22 +55,7 @@ object ExportHelper {
         val csvFile = File(exportDir, "Vydavky_$timeStamp.csv")
 
         FileOutputStream(csvFile).use { fos ->
-            // Write UTF-8 BOM
-            fos.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
-
-            val header = "ID;Dátum;Názov;Kategória;Suma (€);GPS Šírka;GPS Dĺžka;Poznámka;Má bloček\n"
-            fos.write(header.toByteArray(Charsets.UTF_8))
-
-            expenses.forEach { expense ->
-                val hasPhoto = if (!expense.photoPath.isNullOrBlank()) "Áno" else "Nie"
-                val lat = expense.latitude?.toString() ?: ""
-                val lon = expense.longitude?.toString() ?: ""
-                val safeNote = expense.note.replace(";", ",")
-                val safeTitle = expense.title.replace(";", ",")
-
-                val line = "${expense.id};${expense.formattedDate()};$safeTitle;${expense.category};${String.format(Locale.US, "%.2f", expense.amount)};$lat;$lon;$safeNote;$hasPhoto\n"
-                fos.write(line.toByteArray(Charsets.UTF_8))
-            }
+            fos.write(buildCsvBytes(expenses))
         }
 
         return FileProvider.getUriForFile(

@@ -84,5 +84,9 @@ dependencies {
     // OpenStreetMap
     implementation(libs.osmdroid.android)
 
+    // Unit Testing
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+
     debugImplementation(libs.androidx.ui.tooling)
 }

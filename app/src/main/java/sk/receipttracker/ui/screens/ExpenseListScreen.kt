@@ -1276,16 +1276,19 @@ private fun EmptyExpensesCard(
     }
 }
 
-private data class ExpenseDayGroup(
+internal data class ExpenseDayGroup(
     val dateLabel: String,
     val dayTotal: Double,
     val expenses: List<Expense>
 )
 
-private fun groupExpensesByDay(expenses: List<Expense>): List<ExpenseDayGroup> {
+internal fun groupExpensesByDay(
+    expenses: List<Expense>,
+    nowMillis: Long = System.currentTimeMillis()
+): List<ExpenseDayGroup> {
     if (expenses.isEmpty()) return emptyList()
 
-    val todayCal = Calendar.getInstance()
+    val todayCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
     val yesterdayCal = (todayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
     val dayKeyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     val fullDateFmt = SimpleDateFormat("d. MMMM yyyy", Locale("sk", "SK"))
