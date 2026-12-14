@@ -35,6 +35,7 @@ visualize store locations on an interactive map, and export PDF/CSV reports.
 | 🧭 [project.md](project.md) | Initiative, epics, user stories, acceptance criteria, MVP, non-goals, and project scope |
 | 📋 [SPEC.md](SPEC.md) | Functional & technical specification, data schemas, business rules, and verification criteria |
 | 🎨 [DESIGN.md](DESIGN.md) | MVVM architecture, state pipelines, navigation graph, and Material 3 UI/UX design |
+| 🧪 [tests/](tests/README.md) | Unit tests, manual test plan, and mapping of every acceptance criterion to its test |
 
 `README.md`, `project.md`, `SPEC.md`, and `DESIGN.md` describe the checked-in implementation in this repository rather than a speculative roadmap.
 
@@ -113,8 +114,11 @@ minSdk: 26 | targetSdk: 34 | compileSdk: 34
 ```text
 Mobilne/
 │
+├── .github/workflows/
+│   └── android-ci.yml         # CI: unit tests + debug build on every push / PR
+│
 ├── app/
-│   ├── build.gradle.kts
+│   ├── build.gradle.kts       # test sources point to ../tests/unit
 │   └── src/main/
 │       ├── AndroidManifest.xml
 │       ├── java/sk/receipttracker/
@@ -133,11 +137,19 @@ Mobilne/
 │           ├── values/            # colors.xml, strings.xml, themes.xml
 │           └── xml/               # file_paths.xml, backup_rules.xml, data_extraction_rules.xml
 │
+├── tests/
+│   ├── README.md              # how to run tests + acceptance criterion → test mapping
+│   ├── unit/sk/receipttracker/ # JVM unit tests (JUnit 4), mirror the main packages
+│   └── manual/                # manual device test plan (camera, OCR, GPS, map, sign-in, export)
+│
 ├── gradle/
 │   └── libs.versions.toml
 ├── build.gradle.kts
 ├── gradle.properties
-├── project.md
+├── CLAUDE.md                  # project rules for Claude Code
+├── project.md                 # problem, users, epics, stories, numbered acceptance criteria
+├── SPEC.md                    # functional & technical specification
+├── DESIGN.md                  # architecture, navigation, DB schema, UI design
 └── README.md
 ```
 
@@ -224,9 +236,12 @@ On Windows PowerShell:
 ```powershell
 .\gradlew.bat compileDebugKotlin --offline --no-daemon
 .\gradlew.bat assembleDebug --offline --no-daemon
+.\gradlew.bat testDebugUnitTest --offline --no-daemon
 ```
 
-> **Note**: Camera capture, ML Kit OCR, GPS hardware fixes, Google Sign-In flows, and OpenStreetMap tile loading require testing on a physical Android device or emulator with Google Play Services and internet access (for map tiles).
+The unit tests live in [`tests/unit/`](tests/unit/sk/receipttracker); after a run the HTML report is at `app/build/reports/tests/testDebugUnitTest/index.html`. [tests/README.md](tests/README.md) shows which test verifies each acceptance criterion.
+
+> **Note**: Camera capture, ML Kit OCR, GPS hardware fixes, Google Sign-In flows, and OpenStreetMap tile loading require testing on a physical Android device or emulator with Google Play Services and internet access (for map tiles). Follow the [manual test plan](tests/manual/manual-test-plan.md).
 
 ---
 

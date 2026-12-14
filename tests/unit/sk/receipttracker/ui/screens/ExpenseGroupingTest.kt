@@ -11,11 +11,13 @@ import java.util.Locale
 
 class ExpenseGroupingTest {
 
+    // Verifies: AC-1.1.1 (see project.md)
     @Test
     fun groupExpensesByDay_returnsEmptyListForEmptyInput() {
         assertTrue(groupExpensesByDay(emptyList()).isEmpty())
     }
 
+    // Verifies: AC-1.1.1 (see project.md)
     @Test
     fun groupExpensesByDay_labelsTodayYesterdayAndOlderDatesInDescendingOrder() {
         val cal = Calendar.getInstance().apply {
