@@ -10,6 +10,7 @@ import java.util.Locale
 
 class ExpenseTest {
 
+    // Verifies: AC-1.1.2 (see project.md)
     @Test
     fun formattedAmount_formatsWithTwoDecimalsAndEuroSymbol() {
         val expense = Expense(title = "Lidl", amount = 12.5, category = "Jedlo")
@@ -22,6 +23,7 @@ class ExpenseTest {
         assertEquals("100.00 €", roundedExpense.formattedAmount())
     }
 
+    // Verifies: AC-1.1.2 (see project.md)
     @Test
     fun formattedDate_matchesExpectedDayMonthYearHourMinutePattern() {
         val cal = Calendar.getInstance().apply {
@@ -39,6 +41,7 @@ class ExpenseTest {
         assertEquals(expected, expense.formattedDate())
     }
 
+    // Verifies: AC-1.1.4 (see project.md)
     @Test
     fun defaultCategories_containsExpectedDefaultsWithIneLast() {
         assertEquals(7, Expense.DEFAULT_CATEGORIES.size)
@@ -46,6 +49,7 @@ class ExpenseTest {
         assertTrue(Expense.DEFAULT_CATEGORIES.containsAll(listOf("Jedlo", "Doprava", "Bývanie", "Zábava", "Zdravie", "Nákupy", "Iné")))
     }
 
+    // Verifies: AC-7.2.1 (see project.md)
     @Test
     fun defaultsAndModels_initializeOptionalFieldsProperly() {
         val expense = Expense(title = "Káva", amount = 2.80, category = "Jedlo")

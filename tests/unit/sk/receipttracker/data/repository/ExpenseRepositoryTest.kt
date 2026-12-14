@@ -94,6 +94,7 @@ class ExpenseRepositoryTest {
         repository = ExpenseRepository(FakeExpenseDao())
     }
 
+    // Verifies: AC-1.1.5, AC-1.3.3 (see project.md)
     @Test
     fun insertUpdateDeleteAndGetById_performFullCrudLifecycle() = runTest {
         val insertedId = repository.insertExpense(
@@ -113,6 +114,7 @@ class ExpenseRepositoryTest {
         assertNull(repository.getExpenseById(insertedId).first())
     }
 
+    // Verifies: AC-7.2.1, AC-7.2.2 (see project.md)
     @Test
     fun getExpensesByUser_isolatesGuestAndGoogleAccounts() = runTest {
         repository.insertExpense(Expense(title = "Guest Item", amount = 5.0, category = "Jedlo", date = 100L, userId = ""))
@@ -128,6 +130,7 @@ class ExpenseRepositoryTest {
         assertEquals("User A Item", userAItems.first().title)
     }
 
+    // Verifies: AC-7.2.2, AC-3.2.2 (see project.md)
     @Test
     fun getExpensesWithLocationByUser_returnsOnlyGeolocatedRecordsForUser() = runTest {
         repository.insertExpense(Expense(title = "Lidl", amount = 10.0, category = "Jedlo", date = 100L, latitude = 48.1, longitude = 17.1, userId = "u1"))
@@ -139,6 +142,7 @@ class ExpenseRepositoryTest {
         assertEquals("Lidl", located.first().title)
     }
 
+    // Verifies: AC-1.1.3, AC-3.2.3 (see project.md)
     @Test
     fun storeStatsAndSearch_aggregateAccuratelyForUser() = runTest {
         repository.insertExpense(Expense(title = "Tesco", amount = 10.5, category = "Jedlo", note = "pečivo", date = 100L, userId = "u1"))

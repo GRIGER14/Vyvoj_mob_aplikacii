@@ -18,6 +18,7 @@ class ExpenseLogicTest {
         }.timeInMillis
     }
 
+    // Verifies: AC-1.2.1, AC-1.2.2 (see project.md)
     @Test
     fun filterExpenses_defaultsToCurrentMonthWhenNoExplicitDateFilterIsSet() {
         val now = millis(2026, Calendar.DECEMBER, 14)
@@ -49,6 +50,7 @@ class ExpenseLogicTest {
         assertEquals(2, allTime.size)
     }
 
+    // Verifies: AC-1.1.3, AC-1.1.4 (see project.md)
     @Test
     fun filterExpenses_matchesQueryInTitleOrNoteAndCategoryCaseInsensitively() {
         val now = millis(2026, Calendar.DECEMBER, 14)
@@ -81,6 +83,7 @@ class ExpenseLogicTest {
         assertEquals(listOf(e1), byCategoryAndTitle)
     }
 
+    // Verifies: AC-1.2.3, AC-5.1.3, AC-5.2.1, AC-5.2.2 (see project.md)
     @Test
     fun filterExpenses_singleDayAndDateRangeOverrideCurrentMonthRestriction() {
         val now = millis(2026, Calendar.DECEMBER, 14)
@@ -118,6 +121,7 @@ class ExpenseLogicTest {
         assertEquals(3, rangeMatches.size)
     }
 
+    // Verifies: AC-1.1.4 (see project.md)
     @Test
     fun buildAllCategories_appendsCustomCategoriesAndKeepsIneLast() {
         val expenses = listOf(
@@ -136,6 +140,7 @@ class ExpenseLogicTest {
         assertEquals(1, categories.count { it == "Iné" })
     }
 
+    // Verifies: AC-4.1.1, AC-4.1.2, AC-4.1.3, AC-4.2.1, AC-4.2.3 (see project.md)
     @Test
     fun filterAnalyticsAndComputeStats_calculatesCorrectPeriodTotalsPercentagesAndOrder() {
         val now = millis(2026, Calendar.DECEMBER, 14)
@@ -164,6 +169,7 @@ class ExpenseLogicTest {
         assertTrue(emptyStats.isEmpty())
     }
 
+    // Verifies: AC-3.2.2 (see project.md)
     @Test
     fun computeStoreInsights_groupsByTrimmedStoreNameAndSortsByTotalDescending() {
         val expenses = listOf(
@@ -186,6 +192,7 @@ class ExpenseLogicTest {
         assertEquals(2000L, insights[1].latestDate)
     }
 
+    // Verifies: AC-1.3.1 (see project.md)
     @Test
     fun validateExpenseInput_rejectsBlankTitleAndNonPositiveAmounts() {
         assertEquals(ExpenseValidationResult.EmptyTitle, ExpenseLogic.validateExpenseInput("   ", "10.00"))

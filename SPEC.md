@@ -220,7 +220,8 @@ Declared in `app/src/main/AndroidManifest.xml`:
 
 ## 6. Verification & Acceptance Traceability
 
-- **Automated Unit Tests (`app/src/test/java/sk/receipttracker/`)**:
+- **Acceptance criteria IDs**: every acceptance criterion in [project.md](project.md) is numbered `AC-<story>.<n>` (for example `AC-1.1.3`); [tests/README.md](tests/README.md) maps all 52 criteria to the unit tests and manual checks that verify them.
+- **Automated Unit Tests (`tests/unit/sk/receipttracker/`, wired in `app/build.gradle.kts` as the `test` source set)**:
   - Domain model formatting (`ExpenseTest`)
   - Expense filtering, dynamic categories, analytics period & `CategoryStat`, and `StoreInsight` aggregation (`ExpenseLogicTest`)
   - Chronological day grouping (`ExpenseGroupingTest`) and Monday-first calendar grid generation (`CalendarGridTest`)
@@ -232,4 +233,4 @@ Declared in `app/src/main/AndroidManifest.xml`:
   - `./gradlew compileDebugKotlin`
   - `./gradlew testDebugUnitTest`
   - `./gradlew assembleDebug`
-- **Device / Emulator Verification**: Camera capture, ML Kit on-device inference, GPS hardware fix, Google Sign-In Play Services dialog, OpenStreetMap tile rendering, and Android ShareSheet handoff require manual or instrumented testing on an Android device/emulator.
+- **Device / Emulator Verification**: Camera capture, ML Kit on-device inference, GPS hardware fix, Google Sign-In Play Services dialog, OpenStreetMap tile rendering, and Android ShareSheet handoff require manual or instrumented testing on an Android device/emulator; the steps are in [tests/manual/manual-test-plan.md](tests/manual/manual-test-plan.md).

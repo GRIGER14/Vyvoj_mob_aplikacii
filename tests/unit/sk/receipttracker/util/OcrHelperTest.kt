@@ -6,6 +6,7 @@ import org.junit.Test
 
 class OcrHelperTest {
 
+    // Verifies: AC-2.1.2, AC-2.1.3, AC-2.1.4 (see project.md)
     @Test
     fun parseVisionText_detectsKnownStoreTotalKeywordAndDate() {
         val rawReceipt = """
@@ -23,6 +24,7 @@ class OcrHelperTest {
         assertEquals("14.12.2026", result.detectedDate)
     }
 
+    // Verifies: AC-2.1.2, AC-2.1.3, AC-2.1.4 (see project.md)
     @Test
     fun parseVisionText_skipsMetadataLinesForUnknownStoreAndUsesMaxFallbackPrice() {
         val rawReceipt = """
@@ -40,6 +42,7 @@ class OcrHelperTest {
         assertEquals("12/12/2026", result.detectedDate)
     }
 
+    // Verifies: AC-2.1.2, AC-2.1.3 (see project.md)
     @Test
     fun parseVisionText_handlesVariousTotalKeywordsAndEmptyText() {
         val uhradaReceipt = """

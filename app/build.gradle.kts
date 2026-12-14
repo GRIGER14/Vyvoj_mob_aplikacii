@@ -41,6 +41,12 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets {
+        // JVM unit tests live in the top-level tests/unit folder (see tests/README.md)
+        getByName("test") {
+            java.setSrcDirs(listOf("../tests/unit"))
+        }
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

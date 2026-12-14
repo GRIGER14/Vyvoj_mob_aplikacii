@@ -11,6 +11,7 @@ import sk.receipttracker.ui.theme.CategoryStyle
 
 class AuthAndThemeTest {
 
+    // Verifies: AC-7.1.3 (see project.md)
     @Test
     fun createGoogleUserFromEmail_normalizesIdAndBuildsDisplayName() {
         val derived = GoogleAuthHelper.createGoogleUserFromEmail("  Janko.Hrasko@Gmail.com ")
@@ -24,6 +25,7 @@ class AuthAndThemeTest {
         assertEquals("Marek", customNamed.displayName)
     }
 
+    // Verifies: AC-1.1.2 (see project.md)
     @Test
     fun categoryStyle_mapsDefaultAndCustomCategoriesDeterministically() {
         val food = CategoryStyle.get("  Jedlo ")

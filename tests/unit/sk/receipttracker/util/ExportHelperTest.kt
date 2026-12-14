@@ -7,6 +7,7 @@ import sk.receipttracker.data.model.Expense
 
 class ExportHelperTest {
 
+    // Verifies: AC-6.2.2 (see project.md)
     @Test
     fun buildCsvBytes_writesUtf8BomHeaderAndSanitizedRows() {
         val expenses = listOf(

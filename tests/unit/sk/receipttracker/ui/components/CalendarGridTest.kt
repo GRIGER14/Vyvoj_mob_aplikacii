@@ -11,6 +11,7 @@ import java.util.Date
 
 class CalendarGridTest {
 
+    // Verifies: AC-5.1.1, AC-5.1.2 (see project.md)
     @Test
     fun generateCalendarDays_startsMondayFirstIncludesLeadingDaysAndAggregatesExpenses() {
         // December 2026 starts on Tuesday -> leading Monday is Nov 30

@@ -36,6 +36,7 @@ per-user isolated expense data with optional Google Authentication.
 
 - [SPEC.md](SPEC.md) — Functional and technical specification, data schemas, business rules, and verification requirements.
 - [DESIGN.md](DESIGN.md) — System architecture, state management, navigation graph, and Material 3 UI/UX design.
+- [tests/README.md](tests/README.md) — How to run the tests and which test verifies each acceptance criterion (`AC-x.y.z`).
 
 ---
 
@@ -60,11 +61,11 @@ Tasks:
 - Add horizontal category filter pills with consistent icons and colors, plus custom category creation.
 
 Acceptance Criteria:
-- Expenses are grouped chronologically in descending date order under `"Dnes"`, `"Včera"`, or `"d. MMMM yyyy"` headers with per-day EUR sums (`groupExpensesByDay`).
-- Each row displays either an existing receipt photo thumbnail or the `CategoryStyle` icon/color badge, category + `HH:mm` time, optional GPS icon, amount (`%.2f €`), and an `Upraviť` / `Vymazať` menu.
-- Typing a search query filters expenses case-insensitively by matching `title` or `note`.
-- Selecting a category pill filters the list to that category; tapping `"Všetky"` or the active pill clears the filter, and custom categories appear dynamically while keeping `"Iné"` last.
-- Confirming deletion in the alert dialog deletes the expense from Room and removes its local photo file (`FileHelper.deleteImageFile`).
+- **AC-1.1.1** Expenses are grouped chronologically in descending date order under `"Dnes"`, `"Včera"`, or `"d. MMMM yyyy"` headers with per-day EUR sums (`groupExpensesByDay`).
+- **AC-1.1.2** Each row displays either an existing receipt photo thumbnail or the `CategoryStyle` icon/color badge, category + `HH:mm` time, optional GPS icon, amount (`%.2f €`), and an `Upraviť` / `Vymazať` menu.
+- **AC-1.1.3** Typing a search query filters expenses case-insensitively by matching `title` or `note`.
+- **AC-1.1.4** Selecting a category pill filters the list to that category; tapping `"Všetky"` or the active pill clears the filter, and custom categories appear dynamically while keeping `"Iné"` last.
+- **AC-1.1.5** Confirming deletion in the alert dialog deletes the expense from Room and removes its local photo file (`FileHelper.deleteImageFile`).
 
 #### User Story 1.2
 
@@ -77,9 +78,9 @@ Tasks:
 - Display a modern gradient summary card with formatted EUR totals and active filter badges.
 
 Acceptance Criteria:
-- On launch with no active single-day or date-range filter, `isCurrentMonthOnly` defaults to `true` (`Tento mesiac`) and `filteredExpenses` / `totalSpent` include only transactions inside the current calendar month.
-- Tapping the period switcher toggles between `Tento mesiac` and `Všetko`, immediately updating `totalSpent` and the receipt count pill (`1 bloček`, `2–4 bločky`, `5+ bločkov`).
-- When a single-day or date-range filter is active, the period toggle pill is hidden and the hero card reflects the active date filter.
+- **AC-1.2.1** On launch with no active single-day or date-range filter, `isCurrentMonthOnly` defaults to `true` (`Tento mesiac`) and `filteredExpenses` / `totalSpent` include only transactions inside the current calendar month.
+- **AC-1.2.2** Tapping the period switcher toggles between `Tento mesiac` and `Všetko`, immediately updating `totalSpent` and the receipt count pill (`1 bloček`, `2–4 bločky`, `5+ bločkov`).
+- **AC-1.2.3** When a single-day or date-range filter is active, the period toggle pill is hidden and the hero card reflects the active date filter.
 
 #### User Story 1.3
 
@@ -94,10 +95,10 @@ Tasks:
 - Implement delete action with confirmation dialog and image file cleanup.
 
 Acceptance Criteria:
-- Submitting with a blank `title` or a non-positive/invalid `amount` shows a Slovak validation Toast and does not persist or navigate back.
-- Users can capture a photo with the camera (`CAMERA` permission + `FileProvider`) or pick an image from the gallery (`GetContent`), preview it, and remove it.
-- Opening edit mode (`edit_expense/{expenseId}`) pre-fills existing `title`, `amount`, `category`, `date`, `note`, `photoPath`, and GPS coordinates.
-- `ExpenseDetailScreen` renders category badge, amount, timestamp, optional note, optional GPS card (`Otvoriť v Mapách` via `geo:` URI), fullscreen receipt photo modal, and delete confirmation with file cleanup.
+- **AC-1.3.1** Submitting with a blank `title` or a non-positive/invalid `amount` shows a Slovak validation Toast and does not persist or navigate back.
+- **AC-1.3.2** Users can capture a photo with the camera (`CAMERA` permission + `FileProvider`) or pick an image from the gallery (`GetContent`), preview it, and remove it.
+- **AC-1.3.3** Opening edit mode (`edit_expense/{expenseId}`) pre-fills existing `title`, `amount`, `category`, `date`, `note`, `photoPath`, and GPS coordinates.
+- **AC-1.3.4** `ExpenseDetailScreen` renders category badge, amount, timestamp, optional note, optional GPS card (`Otvoriť v Mapách` via `geo:` URI), fullscreen receipt photo modal, and delete confirmation with file cleanup.
 
 ---
 
@@ -118,10 +119,10 @@ Tasks:
 - Detect receipt dates via pattern matching.
 
 Acceptance Criteria:
-- Calling `OcrHelper.processReceipt` on a missing file invokes `onError` with `IllegalArgumentException` instead of crashing.
-- Known store names from `KNOWN_STORES` are matched case-insensitively across receipt lines; otherwise the parser selects the first valid header line (length 3–30) excluding fiscal metadata (`doklad`, `pokladnica`, `ico`/`ičo`, `dic`/`dič`, `dph`, `ekasa`, `faktura`).
-- Amount parsing extracts the first positive decimal (`\d+[.,]\d{2}`) on lines containing total keywords (`spolu`, `celkom`, `úhrada`/`uhrada`, `k úhrade`, `suma`, `total`) and otherwise falls back to the maximum decimal value within `0.5..10000.0`.
-- Date parsing extracts the first date matching `\b(\d{1,2}[./]\d{1,2}[./]\d{2,4})\b`.
+- **AC-2.1.1** Calling `OcrHelper.processReceipt` on a missing file invokes `onError` with `IllegalArgumentException` instead of crashing.
+- **AC-2.1.2** Known store names from `KNOWN_STORES` are matched case-insensitively across receipt lines; otherwise the parser selects the first valid header line (length 3–30) excluding fiscal metadata (`doklad`, `pokladnica`, `ico`/`ičo`, `dic`/`dič`, `dph`, `ekasa`, `faktura`).
+- **AC-2.1.3** Amount parsing extracts the first positive decimal (`\d+[.,]\d{2}`) on lines containing total keywords (`spolu`, `celkom`, `úhrada`/`uhrada`, `k úhrade`, `suma`, `total`) and otherwise falls back to the maximum decimal value within `0.5..10000.0`.
+- **AC-2.1.4** Date parsing extracts the first date matching `\b(\d{1,2}[./]\d{1,2}[./]\d{2,4})\b`.
 
 #### User Story 2.2
 
@@ -134,9 +135,9 @@ Tasks:
 - Provide manual editable form fields and a re-scan OCR action.
 
 Acceptance Criteria:
-- While ML Kit runs, `AddEditExpenseScreen` displays `"ML Kit analyzuje bloček..."` with a progress indicator.
-- When `detectedStore` or `detectedAmount` is non-null, a suggestion card shows recognized values and a `"Použiť údaje"` button.
-- Tapping `"Použiť údaje"` fills `title` (when blank) and `amountText` (formatted to 2 decimals); users can edit any field manually or re-run OCR via `"Znova naskenovať text (OCR)"`.
+- **AC-2.2.1** While ML Kit runs, `AddEditExpenseScreen` displays `"ML Kit analyzuje bloček..."` with a progress indicator.
+- **AC-2.2.2** When `detectedStore` or `detectedAmount` is non-null, a suggestion card shows recognized values and a `"Použiť údaje"` button.
+- **AC-2.2.3** Tapping `"Použiť údaje"` fills `title` (when blank) and `amountText` (formatted to 2 decimals); users can edit any field manually or re-run OCR via `"Znova naskenovať text (OCR)"`.
 
 ---
 
@@ -156,9 +157,9 @@ Tasks:
 - Fetch current GPS coordinates (`latitude` / `longitude`) automatically on new expense creation and on demand.
 
 Acceptance Criteria:
-- Creating a new expense (`expenseId == null`) requests `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` permissions on launch.
-- When granted, `LocationHelper.getCurrentLocation` retrieves a high-accuracy fix (falling back to `lastLocation`) and displays coordinates formatted to 5 decimals.
-- Users can manually refresh coordinates with `"Zaznamenať aktuálnu polohu"` / `"Aktualizovať GPS polohu"`; denied permissions or unavailable GPS leave coordinates `null` without blocking expense creation.
+- **AC-3.1.1** Creating a new expense (`expenseId == null`) requests `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` permissions on launch.
+- **AC-3.1.2** When granted, `LocationHelper.getCurrentLocation` retrieves a high-accuracy fix (falling back to `lastLocation`) and displays coordinates formatted to 5 decimals.
+- **AC-3.1.3** Users can manually refresh coordinates with `"Zaznamenať aktuálnu polohu"` / `"Aktualizovať GPS polohu"`; denied permissions or unavailable GPS leave coordinates `null` without blocking expense creation.
 
 #### User Story 3.2
 
@@ -173,9 +174,9 @@ Tasks:
 - Display an animated `StoreInsightCard` overlay when tapping a marker.
 
 Acceptance Criteria:
-- `MapScreen` initializes OpenStreetMap (`TileSourceFactory.MAPNIK`) and defaults to `Obchody` cluster mode.
-- `storeInsights` groups geolocated expenses by trimmed store name, summing amounts, counting visits, retaining the latest category/date, and sorting descending by total amount.
-- Tapping a store cluster marker or individual receipt pin reveals `StoreInsightCard` with total spent, visit count (`Nx`), latest category, and timestamp; when no expenses have coordinates, a bottom prompt guides the user to enable location.
+- **AC-3.2.1** `MapScreen` initializes OpenStreetMap (`TileSourceFactory.MAPNIK`) and defaults to `Obchody` cluster mode.
+- **AC-3.2.2** `storeInsights` groups geolocated expenses by trimmed store name, summing amounts, counting visits, retaining the latest category/date, and sorting descending by total amount.
+- **AC-3.2.3** Tapping a store cluster marker or individual receipt pin reveals `StoreInsightCard` with total spent, visit count (`Nx`), latest category, and timestamp; when no expenses have coordinates, a bottom prompt guides the user to enable location.
 
 ---
 
@@ -196,9 +197,9 @@ Tasks:
 - Render category breakdown cards with linear progress indicators.
 
 Acceptance Criteria:
-- KPI cards display the filtered period total (`periodTotalSpent` in `%.2f €`) and purchase count (`periodExpenseCount`).
-- When total spending > `0.0`, `categoryStats` produces one `CategoryStat` per category with exact percentage share (`(sum / total) * 100`) sorted descending by total, rendered in both `DonutChart` and `CategoryStatItem` rows.
-- When the selected period has zero spending, `categoryStats` is empty and an empty-state card (`"Žiadne dáta pre vybrané obdobie"`) is rendered instead of charts.
+- **AC-4.1.1** KPI cards display the filtered period total (`periodTotalSpent` in `%.2f €`) and purchase count (`periodExpenseCount`).
+- **AC-4.1.2** When total spending > `0.0`, `categoryStats` produces one `CategoryStat` per category with exact percentage share (`(sum / total) * 100`) sorted descending by total, rendered in both `DonutChart` and `CategoryStatItem` rows.
+- **AC-4.1.3** When the selected period has zero spending, `categoryStats` is empty and an empty-state card (`"Žiadne dáta pre vybrané obdobie"`) is rendered instead of charts.
 
 #### User Story 4.2
 
@@ -211,9 +212,9 @@ Tasks:
 - Add previous/next month quick controls and recalculate stats reactively.
 
 Acceptance Criteria:
-- Segmented buttons switch reactively between `ALL_TIME` (`Všetko`), `THIS_MONTH` (`Tento mesiac`), and `SPECIFIC_MONTH` (`Vybrať mesiac`).
-- Selecting `SPECIFIC_MONTH` opens `MonthPickerDialog` with year increment/decrement controls and a 3×4 month grid, and shows a prev/next month bar on `AnalyticsScreen`.
-- Changing period or month immediately recalculates `categoryStats`, `periodTotalSpent`, and `periodExpenseCount`.
+- **AC-4.2.1** Segmented buttons switch reactively between `ALL_TIME` (`Všetko`), `THIS_MONTH` (`Tento mesiac`), and `SPECIFIC_MONTH` (`Vybrať mesiac`).
+- **AC-4.2.2** Selecting `SPECIFIC_MONTH` opens `MonthPickerDialog` with year increment/decrement controls and a 3×4 month grid, and shows a prev/next month bar on `AnalyticsScreen`.
+- **AC-4.2.3** Changing period or month immediately recalculates `categoryStats`, `periodTotalSpent`, and `periodExpenseCount`.
 
 ---
 
@@ -232,9 +233,9 @@ Tasks:
 - Filter the expense list by selected calendar day with a dismissible filter badge.
 
 Acceptance Criteria:
-- `ExpenseCalendarDialog` displays a 7-column Monday-first (`Po`–`Ne`) grid with previous/next month navigation.
-- Days with `1` expense show a dot indicator, days with `>1` expenses show a receipt icon, and the current day is outlined.
-- Confirming a day sets `selectedDateMillis`, clears any active date range, filters `ExpenseListScreen` to matching year and day-of-year, and displays a dismissible date chip in `HeroSpendingCard`.
+- **AC-5.1.1** `ExpenseCalendarDialog` displays a 7-column Monday-first (`Po`–`Ne`) grid with previous/next month navigation.
+- **AC-5.1.2** Days with `1` expense show a dot indicator, days with `>1` expenses show a receipt icon, and the current day is outlined.
+- **AC-5.1.3** Confirming a day sets `selectedDateMillis`, clears any active date range, filters `ExpenseListScreen` to matching year and day-of-year, and displays a dismissible date chip in `HeroSpendingCard`.
 
 #### User Story 5.2
 
@@ -247,9 +248,9 @@ Tasks:
 - Add an active date-range filter badge with clear action in the hero card.
 
 Acceptance Criteria:
-- Confirming a start and end date in `DateRangePicker` sets `dateRange` to `[start 00:00:00.000, end 23:59:59.999]` and clears `selectedDateMillis`.
-- `filteredExpenses` includes only expenses with `date in start..end` (alongside active search and category filters).
-- `HeroSpendingCard` shows the formatted `dd.MM.yyyy – dd.MM.yyyy` filter chip with a clear (`×`) action that restores the month/all-time filter.
+- **AC-5.2.1** Confirming a start and end date in `DateRangePicker` sets `dateRange` to `[start 00:00:00.000, end 23:59:59.999]` and clears `selectedDateMillis`.
+- **AC-5.2.2** `filteredExpenses` includes only expenses with `date in start..end` (alongside active search and category filters).
+- **AC-5.2.3** `HeroSpendingCard` shows the formatted `dd.MM.yyyy – dd.MM.yyyy` filter chip with a clear (`×`) action that restores the month/all-time filter.
 
 ---
 
@@ -270,9 +271,9 @@ Tasks:
 - Share generated files securely via `FileProvider` and Android ShareSheet.
 
 Acceptance Criteria:
-- Triggering PDF export when `allExpenses` is empty shows `"Nemáte žiadne výdavky na export"` without generating or sharing a file.
-- `ExportHelper.exportToPdf` generates an A4 (`595 × 842` pt) multi-page `PdfDocument` at `cacheDir/exports/Vydavky_Report_<timestamp>.pdf` with summary header, paginated table rows, and up to 6 scaled (`inSampleSize = 4`) existing receipt images.
-- The generated file URI is exposed via `sk.receipttracker.fileprovider` (`FLAG_GRANT_READ_URI_PERMISSION`) and opened in Android ShareSheet (`application/pdf`).
+- **AC-6.1.1** Triggering PDF export when `allExpenses` is empty shows `"Nemáte žiadne výdavky na export"` without generating or sharing a file.
+- **AC-6.1.2** `ExportHelper.exportToPdf` generates an A4 (`595 × 842` pt) multi-page `PdfDocument` at `cacheDir/exports/Vydavky_Report_<timestamp>.pdf` with summary header, paginated table rows, and up to 6 scaled (`inSampleSize = 4`) existing receipt images.
+- **AC-6.1.3** The generated file URI is exposed via `sk.receipttracker.fileprovider` (`FLAG_GRANT_READ_URI_PERMISSION`) and opened in Android ShareSheet (`application/pdf`).
 
 #### User Story 6.2
 
@@ -285,9 +286,9 @@ Tasks:
 - Share CSV files via Android system share intent.
 
 Acceptance Criteria:
-- Triggering CSV export when `allExpenses` is empty shows `"Nemáte žiadne výdavky na export"` without generating or sharing a file.
-- `ExportHelper.exportToCsv` writes `cacheDir/exports/Vydavky_<timestamp>.csv` starting with UTF-8 BOM (`0xEF 0xBB 0xBF`), semicolon-separated header (`ID;Dátum;Názov;Kategória;Suma (€);GPS Šírka;GPS Dĺžka;Poznámka;Má bloček`), semicolons in `title` and `note` replaced with commas, and amounts formatted with `Locale.US` (`%.2f`).
-- The generated CSV URI is shared via `FileProvider` (`text/csv`) with read permission granted.
+- **AC-6.2.1** Triggering CSV export when `allExpenses` is empty shows `"Nemáte žiadne výdavky na export"` without generating or sharing a file.
+- **AC-6.2.2** `ExportHelper.exportToCsv` writes `cacheDir/exports/Vydavky_<timestamp>.csv` starting with UTF-8 BOM (`0xEF 0xBB 0xBF`), semicolon-separated header (`ID;Dátum;Názov;Kategória;Suma (€);GPS Šírka;GPS Dĺžka;Poznámka;Má bloček`), semicolons in `title` and `note` replaced with commas, and amounts formatted with `Locale.US` (`%.2f`).
+- **AC-6.2.3** The generated CSV URI is shared via `FileProvider` (`text/csv`) with read permission granted.
 
 ---
 
@@ -308,9 +309,9 @@ Tasks:
 - Integrate Google Sign-In SDK launcher and `GoogleAccountPickerDialog` fallback (device accounts via `AccountManager` or manual Gmail entry).
 
 Acceptance Criteria:
-- When `currentUser == null`, app navigation starts on `Screen.Welcome` (`AuthScreen`); when a persisted session exists, navigation starts directly on `Screen.ExpenseList`.
-- Selecting `"Pokračovať bez prihlásenia"` opens `ExpenseList` in local Guest mode (`userId = ""`) and pops `Welcome` from the back stack.
-- Selecting `"Prihlásiť sa cez Google"` launches Google Sign-In and falls back to `GoogleAccountPickerDialog` if unavailable/cancelled; manual email entry rejects blank emails or inputs missing `@`.
+- **AC-7.1.1** When `currentUser == null`, app navigation starts on `Screen.Welcome` (`AuthScreen`); when a persisted session exists, navigation starts directly on `Screen.ExpenseList`.
+- **AC-7.1.2** Selecting `"Pokračovať bez prihlásenia"` opens `ExpenseList` in local Guest mode (`userId = ""`) and pops `Welcome` from the back stack.
+- **AC-7.1.3** Selecting `"Prihlásiť sa cez Google"` launches Google Sign-In and falls back to `GoogleAccountPickerDialog` if unavailable/cancelled; manual email entry rejects blank emails or inputs missing `@`.
 
 #### User Story 7.2
 
@@ -325,9 +326,9 @@ Tasks:
 - Persist active user session metadata in `SharedPreferences` (`user_prefs`).
 
 Acceptance Criteria:
-- Expenses created while signed in store `userId = currentUser.id`; expenses created in Guest mode store `userId = ""`.
-- `ExpenseDao` queries (`getExpensesByUser`, `getExpensesWithLocationByUser`) return only rows belonging to the active `userId` (including legacy null `userId` rows only for Guest mode).
-- Changing `currentUser` triggers `flatMapLatest` in `ExpenseViewModel`, updating `allExpenses`, `filteredExpenses`, `categoryStats`, and `storeInsights` exclusively for that user, while persisting active user metadata in `user_prefs`.
+- **AC-7.2.1** Expenses created while signed in store `userId = currentUser.id`; expenses created in Guest mode store `userId = ""`.
+- **AC-7.2.2** `ExpenseDao` queries (`getExpensesByUser`, `getExpensesWithLocationByUser`) return only rows belonging to the active `userId` (including legacy null `userId` rows only for Guest mode).
+- **AC-7.2.3** Changing `currentUser` triggers `flatMapLatest` in `ExpenseViewModel`, updating `allExpenses`, `filteredExpenses`, `categoryStats`, and `storeInsights` exclusively for that user, while persisting active user metadata in `user_prefs`.
 
 #### User Story 7.3
 
@@ -340,9 +341,9 @@ Tasks:
 - Clear saved session on sign-out and navigate back to `AuthScreen`.
 
 Acceptance Criteria:
-- The `ExpenseListScreen` top bar shows the signed-in user's profile photo or initial avatar, or a guest icon when `currentUser == null`.
-- Tapping the avatar opens a modal displaying user display name, email/guest status, and `"Prihlásiť sa cez Google"` (for Guest) or `"Odhlásiť sa"` (for authenticated users).
-- Tapping `"Odhlásiť sa"` calls `GoogleAuthHelper.signOut`, clears `user_prefs`, resets `currentUser = null`, and navigates back to `Screen.Welcome` clearing `ExpenseList` from the back stack.
+- **AC-7.3.1** The `ExpenseListScreen` top bar shows the signed-in user's profile photo or initial avatar, or a guest icon when `currentUser == null`.
+- **AC-7.3.2** Tapping the avatar opens a modal displaying user display name, email/guest status, and `"Prihlásiť sa cez Google"` (for Guest) or `"Odhlásiť sa"` (for authenticated users).
+- **AC-7.3.3** Tapping `"Odhlásiť sa"` calls `GoogleAuthHelper.signOut`, clears `user_prefs`, resets `currentUser = null`, and navigates back to `Screen.Welcome` clearing `ExpenseList` from the back stack.
 
 ---
 
